@@ -1,0 +1,17 @@
+{
+  "name": "covenant-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run covenant_flow.test.ts"
+  },
+  "dependencies": {
+    "@holochain/client": "^0.20.0",
+    "@holochain/tryorama": "^0.19.0",
+    "typescript": "^5.4.0",
+    "vitest": "^1.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0"
+  }
+}

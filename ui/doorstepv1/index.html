@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="description" content="Doorstep — post what you need, offer what you have. A neighborhood help board private to your local group.">
+<meta name="theme-color" content="#080b10">
+<title>Doorstep — neighbors helping neighbors</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#080b10;--panel:#0f1419;--card:#121a24;--el:#172230;
+  --b:#243044;--bs:#334155;
+  --tx:#e8eaef;--mu:#94a3b8;--dim:#64748b;
+  --ac:#22d3ee;--ac-h:#67e8f9;--ac-d:rgba(34,211,238,.11);
+  --pu:#a78bfa;--pu-d:rgba(167,139,250,.13);
+  --ok:#4ade80;--ok-d:rgba(74,222,128,.10);
+  --wa:#fbbf24;--wa-d:rgba(251,191,36,.10);
+  --da:#f87171;--da-d:rgba(248,113,113,.10);
+  --tl:#c4b5fd;--tl-h:#ede9fe;
+  --r:14px;--rs:10px;--rx:7px;--tap:44px;--mw:72rem;
+}
+html{font-size:16px;line-height:1.55;scroll-behavior:smooth}
+body{background:var(--bg);color:var(--tx);font-family:'DM Sans',sans-serif;min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;background-image:radial-gradient(1px 1px at 7% 13%,rgba(255,255,255,.3) 0%,transparent 100%),radial-gradient(1px 1px at 22% 47%,rgba(255,255,255,.18) 0%,transparent 100%),radial-gradient(1.5px 1.5px at 40% 8%,rgba(255,255,255,.25) 0%,transparent 100%),radial-gradient(1px 1px at 57% 61%,rgba(255,255,255,.14) 0%,transparent 100%),radial-gradient(1px 1px at 76% 20%,rgba(255,255,255,.2) 0%,transparent 100%),radial-gradient(1px 1px at 13% 80%,rgba(255,255,255,.12) 0%,transparent 100%),radial-gradient(1px 1px at 48% 90%,rgba(255,255,255,.1) 0%,transparent 100%),radial-gradient(1px 1px at 68% 37%,rgba(255,255,255,.18) 0%,transparent 100%),radial-gradient(1px 1px at 93% 43%,rgba(255,255,255,.15) 0%,transparent 100%)}
+body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(ellipse 60% 40% at 20% 30%,rgba(34,211,238,.05) 0%,transparent 70%),radial-gradient(ellipse 50% 35% at 80% 70%,rgba(167,139,250,.06) 0%,transparent 70%)}
+#app{position:relative;z-index:1;min-height:100vh}
+html[data-demo-only="true"] #nl-coord,
+html[data-demo-only="true"] #btnLandCoord{display:none!important}
+html[data-demo-only="true"] #pg-coord{display:none!important}
+/* Hide operator / installer / source links everywhere */
+html[data-demo-only="true"] footer .footer-links a[href="./pilot.html"],
+html[data-demo-only="true"] footer .footer-links a[href*="DOORSTEP_SOCIAL_SETUP.md"],
+html[data-demo-only="true"] footer .footer-links a[href="https://github.com/ta10101/doorstep"]{display:none!important}
+html[data-demo-only="true"] footer .footer-right .dl-btn,
+html[data-demo-only="true"] #pg-help .help-links a[href="./pilot.html"]{display:none!important}
+html[data-demo-only="true"] #helpForHostsBlock,
+html[data-demo-only="true"] #boardAfterConnectTeach,
+html[data-demo-only="true"] #doorstep-site-strip{display:none!important}
+html[data-demo-only="true"] button.dl-btn{display:none!important}
+html[data-demo-only="true"] .app-chips .tech-chip{display:none!important}
+html[data-demo-only="true"] .land-chips .tech-chip{display:none!important}
+.page{display:none}
+.page.active{display:block;animation:pageIn .35s ease both}
+.shell{max-width:var(--mw);margin:0 auto;padding:0 1.25rem}
+@keyframes pageIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes gradDrift{0%{background-position:0% 50%}100%{background-position:100% 50%}}
+@keyframes tIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes tOut{from{opacity:1}to{opacity:0;transform:translateX(16px)}}
+@keyframes gIn{from{opacity:0;transform:scale(.5)}to{opacity:1;transform:scale(1)}}
+
+/* NAV */
+.gnav{border-bottom:1px solid var(--b);position:sticky;top:0;z-index:100;background:rgba(8,11,16,.9);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.gnav-inner{max-width:var(--mw);margin:0 auto;padding:0 1.25rem;display:flex;align-items:center;gap:.75rem;height:54px}
+.nav-logo{display:flex;align-items:center;gap:10px;cursor:pointer;flex-shrink:0;border:none;background:none;padding:0}
+.nav-wm{font-size:1rem;font-weight:700;letter-spacing:-.022em;background:linear-gradient(110deg,var(--ac),var(--pu));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.nav-links{display:flex;align-items:center;gap:.1rem}
+.nl{font-size:.8rem;font-weight:500;color:var(--mu);padding:.38rem .65rem;border-radius:var(--rx);border:none;background:none;cursor:pointer;transition:color .15s,background .15s;display:inline-flex;align-items:center;gap:.28rem}
+.nav-badge{font-size:.58rem;min-width:1rem;padding:.12rem .3rem;border-radius:999px;background:var(--pu);color:var(--tx);font-weight:600;font-family:'JetBrains Mono',monospace;line-height:1;box-shadow:0 0 0 1px rgba(167,139,250,.35)}
+.nl:hover{color:var(--tx);background:var(--el)}
+.nl.active{color:var(--ac);background:var(--ac-d)}
+.nl.cnl.active{color:var(--wa);background:var(--wa-d)}
+.nav-r{margin-left:auto;display:flex;align-items:center;gap:.55rem}
+.s-ind{display:flex;align-items:center;gap:.38rem;font-family:'JetBrains Mono',monospace;font-size:.68rem;color:var(--dim)}
+.s-dot{width:7px;height:7px;border-radius:50%;background:var(--bs);transition:background .4s;flex-shrink:0}
+.s-dot.on{background:var(--ok);box-shadow:0 0 5px rgba(74,222,128,.5)}
+.btn-cnav{font-family:'DM Sans',sans-serif;font-weight:600;font-size:.78rem;background:var(--ac-d);color:var(--ac);border:1px solid rgba(34,211,238,.3);border-radius:var(--rx);padding:.3rem .75rem;cursor:pointer;transition:all .15s}
+.btn-cnav:hover{background:var(--ac);color:#05111a}
+
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.35rem;font-family:'DM Sans',sans-serif;font-weight:600;font-size:.88rem;border-radius:var(--rs);border:none;cursor:pointer;transition:opacity .15s,transform .1s,background .15s;white-space:nowrap}
+.btn:active{transform:scale(.97)}
+.btn-ac{background:var(--ac);color:#05111a;padding:0 1.25rem;height:var(--tap)}
+.btn-ac:hover{background:var(--ac-h)}
+.btn-ok{background:var(--ok);color:#051a0f;padding:0 1.25rem;height:var(--tap)}
+.btn-ok:hover{opacity:.85}
+.btn-pu{background:var(--pu-d);color:var(--pu);border:1px solid var(--pu);padding:0 1rem;height:38px}
+.btn-pu:hover{opacity:.75}
+.btn-gh{background:transparent;color:var(--mu);border:1px solid var(--b);padding:0 .95rem;height:38px}
+.btn-gh:hover{border-color:var(--bs);color:var(--tx)}
+.btn-wa{background:var(--wa-d);color:var(--wa);border:1px solid rgba(251,191,36,.35);padding:0 1rem;height:38px}
+.btn-wa:hover{opacity:.8}
+.btn-sm{height:34px;font-size:.76rem;padding:0 .8rem}
+.btn-fw{width:100%}
+
+/* FORM */
+.field{display:flex;flex-direction:column;gap:.32rem}
+.field label,.mlabel{font-family:'JetBrains Mono',monospace;font-size:.66rem;font-weight:500;color:var(--mu);letter-spacing:.05em;text-transform:uppercase}
+.inp{background:var(--card);border:1px solid var(--b);border-radius:var(--rs);color:var(--tx);font-family:'DM Sans',sans-serif;font-size:.88rem;padding:0 .88rem;height:var(--tap);outline:none;width:100%;transition:border-color .18s}
+.inp:focus{border-color:var(--ac)}
+.inp::placeholder{color:var(--bs)}
+.inp.pu:focus{border-color:var(--pu)}
+.inp.ok:focus{border-color:var(--ok)}
+.tarea{background:var(--card);border:1px solid var(--b);border-radius:var(--rs);color:var(--tx);font-family:'DM Sans',sans-serif;font-size:.88rem;line-height:1.55;padding:.68rem .88rem;outline:none;width:100%;resize:vertical;transition:border-color .18s}
+.tarea:focus{border-color:var(--pu)}
+.tarea::placeholder{color:var(--bs)}
+
+/* PILLS */
+.pill{display:inline-flex;align-items:center;font-size:.66rem;font-weight:500;padding:.16rem .48rem;border-radius:999px;white-space:nowrap}
+.p-offer{background:var(--ac-d);color:var(--ac)}
+.p-need{background:var(--pu-d);color:var(--pu)}
+.p-crisis{background:var(--wa-d);color:var(--wa)}
+.p-cat{background:var(--el);color:var(--mu);border:1px solid var(--b)}
+.p-reg{background:var(--el);color:var(--mu);border:1px solid var(--b);font-family:'JetBrains Mono',monospace;font-size:.58rem}
+
+/* PANEL */
+.panel{background:var(--panel);border:1px solid var(--b);border-radius:var(--r)}
+.panel.ac{border-left:3px solid var(--ac)}
+.panel.pu{border-left:3px solid var(--pu)}
+.panel.ok{border-left:3px solid var(--ok)}
+.panel.wa{border-left:3px solid var(--wa)}
+.ph{padding:1rem 1.2rem;border-bottom:1px solid var(--b)}
+.pb{padding:1.2rem}
+
+/* UTILITY */
+.slabel{display:flex;align-items:center;gap:.55rem;margin:1.75rem 0 .9rem}
+.slabel span{font-family:'JetBrains Mono',monospace;font-size:.62rem;color:var(--dim);letter-spacing:.1em;white-space:nowrap}
+.slabel::after{content:'';flex:1;height:1px;background:var(--b)}
+.sbadge{font-family:'JetBrains Mono',monospace;font-size:.6rem;font-weight:500;padding:.16rem .48rem;border-radius:999px;letter-spacing:.06em}
+.sb1{background:var(--ac-d);color:var(--ac)}
+.sb2{background:var(--pu-d);color:var(--pu)}
+.sb3{background:var(--ok-d);color:var(--ok)}
+.chip{font-family:'JetBrains Mono',monospace;font-size:.66rem;font-weight:500;padding:.2rem .62rem;border-radius:999px;border:1px solid var(--b);background:var(--el);color:var(--mu)}
+
+/* TOAST */
+.toast-area{position:fixed;bottom:1.5rem;right:1.5rem;display:flex;flex-direction:column;gap:.45rem;z-index:9999;pointer-events:none}
+.toast{background:var(--el);border:1px solid var(--bs);border-radius:var(--rs);padding:.6rem .95rem;font-size:.8rem;color:var(--tx);max-width:290px;pointer-events:all;box-shadow:0 4px 20px rgba(0,0,0,.4);animation:tIn .28s ease both}
+.toast.ok{border-left:3px solid var(--ok)}
+.toast.info{border-left:3px solid var(--ac)}
+.toast.warn{border-left:3px solid var(--wa)}
+
+/* LANDING */
+#pg-landing{padding-bottom:5rem}
+.land-hero{min-height:92vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:3rem 1.25rem 2rem}
+.land-logo{margin-bottom:1.6rem;animation:fadeUp .6s ease both}
+.land-hl{font-size:clamp(2.2rem,5.5vw,3.8rem);font-weight:700;line-height:1.08;letter-spacing:-.025em;margin-bottom:1.1rem;animation:fadeUp .6s .08s ease both}
+.land-hl .g{background:linear-gradient(135deg,var(--ac) 0%,var(--pu) 60%,var(--ok) 100%);background-size:200% 200%;-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+@media(prefers-reduced-motion:no-preference){.land-hl .g{animation:gradDrift 6s ease-in-out infinite alternate}}
+.land-sub{font-size:1.05rem;color:var(--mu);max-width:38rem;margin:0 auto 1.6rem;line-height:1.68;animation:fadeUp .6s .15s ease both}
+.land-sub a{color:var(--tl);text-decoration:none}
+.land-sub a:hover{color:var(--tl-h);text-decoration:underline}
+.land-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:.4rem;margin-bottom:2rem;animation:fadeUp .6s .2s ease both}
+.land-cta{display:flex;flex-wrap:wrap;gap:.6rem;justify-content:center;margin-bottom:3rem;animation:fadeUp .6s .25s ease both}
+.land-join-choice{max-width:38rem;margin:0 auto 1.75rem;text-align:center;animation:fadeUp .6s .22s ease both}
+.land-join-q{font-size:.88rem;font-weight:600;color:var(--tx);margin-bottom:.75rem}
+.land-join-btns{display:flex;flex-direction:column;gap:.55rem;align-items:stretch}
+@media(min-width:520px){.land-join-btns{flex-direction:row;flex-wrap:wrap;justify-content:center}}
+.land-join-panel{margin-top:1rem;padding:1rem 1.1rem;background:var(--panel);border:1px solid var(--b);border-radius:var(--r);text-align:left}
+.land-join-panel-text{font-size:.84rem;color:var(--mu);line-height:1.6;margin:0 0 .65rem}
+.land-privacy-details{max-width:38rem;margin:0 auto 1.5rem;text-align:left;background:var(--panel);border:1px solid var(--b);border-radius:var(--r);padding:.65rem 1rem;font-size:.84rem;color:var(--mu);line-height:1.55}
+.land-privacy-details summary{cursor:pointer;color:var(--ac);font-weight:600;font-size:.88rem}
+.land-privacy-details[open] summary{margin-bottom:.5rem}
+.land-privacy-details p{margin:0}
+.live-preview{max-width:460px;width:100%;margin:0 auto;animation:fadeUp .6s .3s ease both}
+.lp-label{font-family:'JetBrains Mono',monospace;font-size:.6rem;color:var(--dim);letter-spacing:.1em;margin-bottom:.6rem;text-align:left}
+.lp-card{background:var(--panel);border:1px solid var(--b);border-left:3px solid var(--pu);border-radius:var(--r);padding:1rem 1.1rem;text-align:left;cursor:pointer;transition:border-color .15s}
+.lp-card:hover{border-color:var(--bs)}
+.lp-meta{display:flex;gap:.3rem;flex-wrap:wrap;margin-bottom:.4rem}
+.lp-title{font-weight:600;font-size:.9rem;margin-bottom:.25rem}
+.lp-body{font-size:.76rem;color:var(--mu);line-height:1.5;margin-bottom:.65rem}
+.lp-act{display:flex;gap:.45rem;align-items:center}
+.lp-depth{font-family:'JetBrains Mono',monospace;font-size:.62rem;color:var(--dim);margin-left:auto}
+.how-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;margin-top:1rem}
+.how-card{background:var(--panel);border:1px solid var(--b);border-radius:var(--r);padding:1.25rem}
+.how-num{font-family:'JetBrains Mono',monospace;font-size:1.4rem;font-weight:500;margin-bottom:.5rem;line-height:1}
+.how-title{font-weight:600;font-size:.9rem;margin-bottom:.35rem}
+.how-desc{font-size:.78rem;color:var(--mu);line-height:1.55}
+.how-card:nth-child(1) .how-num{color:var(--ac)}
+.how-card:nth-child(2) .how-num{color:var(--pu)}
+.how-card:nth-child(3) .how-num{color:var(--ok)}
+.how-card:nth-child(4) .how-num{color:var(--wa)}
+.loop-strip{display:flex;align-items:center;flex-wrap:wrap;background:var(--panel);border:1px solid var(--b);border-radius:var(--r);overflow:hidden;margin-top:1rem}
+.loop-step{flex:1;min-width:100px;padding:.8rem .9rem;border-right:1px solid var(--b);text-align:center}
+.loop-step:last-child{border-right:none}
+.ls-icon{font-size:1.1rem;margin-bottom:.3rem}
+.ls-name{font-size:.75rem;font-weight:600}
+.ls-desc{font-size:.65rem;color:var(--mu);margin-top:.1rem}
+
+/* BOARD */
+#pg-app{padding-bottom:4rem}
+.app-header{padding:1.8rem 0 1.4rem;text-align:center;animation:fadeUp .5s ease both}
+.app-brand{display:flex;align-items:center;justify-content:center;gap:.85rem;margin-bottom:.85rem}
+.brand-title{font-size:clamp(1.5rem,3vw,2.2rem);font-weight:700;letter-spacing:-.02em;background:linear-gradient(135deg,var(--ac),var(--pu));background-size:200% 200%;-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+@media(prefers-reduced-motion:no-preference){.brand-title{animation:gradDrift 8s ease-in-out infinite alternate}}
+.app-tagline{font-size:.85rem;color:var(--mu);margin-bottom:.65rem}
+.app-tagline a{color:var(--tl);text-decoration:none}
+.app-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:.38rem}
+.flow-strip{display:flex;border:1px solid var(--b);border-radius:var(--rs);overflow:hidden;background:var(--panel);margin-bottom:1.2rem}
+.fs{flex:1;display:flex;align-items:center;gap:.5rem;padding:.55rem .8rem;cursor:pointer;border-right:1px solid var(--b);transition:background .15s;position:relative}
+.fs:last-child{border-right:none}
+.fs:hover,.fs.active{background:var(--el)}
+.fs-n{font-family:'JetBrains Mono',monospace;font-size:.95rem;font-weight:500;flex-shrink:0}
+.fs:nth-child(1) .fs-n{color:var(--ac)}
+.fs:nth-child(2) .fs-n{color:var(--pu)}
+.fs:nth-child(3) .fs-n{color:var(--ok)}
+.fs-name{font-size:.76rem;font-weight:600}
+.fs-sub{font-size:.68rem;color:var(--mu)}
+.fs-bar{position:absolute;bottom:0;left:0;right:0;height:2px;transform:scaleX(0);transform-origin:left;transition:transform .22s}
+.fs.active .fs-bar,.fs:hover .fs-bar{transform:scaleX(1)}
+.fs:nth-child(1) .fs-bar{background:var(--ac)}
+.fs:nth-child(2) .fs-bar{background:var(--pu)}
+.fs:nth-child(3) .fs-bar{background:var(--ok)}
+.conn-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:.7rem;margin-bottom:1rem}
+.conn-actions{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.main-grid{display:grid;grid-template-columns:1fr;gap:1.2rem;animation:fadeUp .5s .08s ease both}
+@media(min-width:960px){.main-grid{grid-template-columns:1fr 1.35fr}}
+.kind-grid{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-bottom:.95rem}
+.kind-card{background:var(--card);border:2px solid var(--b);border-radius:var(--rs);padding:.8rem .7rem;cursor:pointer;text-align:center;transition:all .15s;-webkit-user-select:none;user-select:none}
+.kind-card:hover{border-color:var(--bs)}
+.kind-card.so{border-color:var(--ac);background:var(--ac-d)}
+.kind-card.sn{border-color:var(--pu);background:var(--pu-d)}
+.ki{font-size:1.35rem;margin-bottom:.28rem}
+.kl{font-weight:600;font-size:.82rem}
+.kd{font-size:.68rem;color:var(--mu);margin-top:.12rem}
+.cat-bar{display:flex;flex-wrap:wrap;gap:.32rem}
+.ctag{font-size:.7rem;font-weight:500;padding:.2rem .58rem;border-radius:999px;border:1px solid var(--b);background:var(--el);color:var(--mu);cursor:pointer;transition:all .15s}
+.ctag:hover{border-color:var(--bs);color:var(--tx)}
+.ctag.sel{border-color:var(--pu);background:var(--pu-d);color:var(--pu)}
+.crisis-row{display:flex;align-items:center;gap:.5rem;padding:.5rem .75rem;border-radius:var(--rs);background:rgba(251,191,36,.07);border:1px solid rgba(251,191,36,.2);cursor:pointer;-webkit-user-select:none;user-select:none}
+.crisis-row input{accent-color:var(--wa);width:15px;height:15px}
+.crisis-row span{font-size:.78rem;color:var(--wa)}
+.priv-hint{font-size:.72rem;color:var(--mu);padding:.55rem .78rem;background:var(--el);border-radius:var(--rs);line-height:1.5}
+.priv-hint strong{color:var(--ac)}
+.search-row{display:flex;gap:.45rem;margin-bottom:.6rem}
+.sinput{flex:1;background:var(--card);border:1px solid var(--b);border-radius:var(--rs);color:var(--tx);font-family:'DM Sans',sans-serif;font-size:.86rem;padding:0 .88rem;height:var(--tap);outline:none;transition:border-color .18s}
+.sinput:focus{border-color:var(--ok)}
+.sinput::placeholder{color:var(--bs)}
+.fbar{display:flex;flex-wrap:wrap;gap:.32rem;margin-bottom:.85rem}
+.fpill{font-size:.7rem;font-weight:500;padding:.2rem .58rem;border-radius:999px;border:1px solid var(--b);background:var(--el);color:var(--mu);cursor:pointer;transition:all .15s}
+.fpill:hover{border-color:var(--bs);color:var(--tx)}
+.fpill.af{border-color:var(--ok);background:var(--ok-d);color:var(--ok)}
+.fpill.cf{border-color:rgba(251,191,36,.35);color:var(--wa)}
+.fpill.cf.af{background:var(--wa-d)}
+
+/* POST CARDS */
+.post-list{display:flex;flex-direction:column;gap:.65rem}
+.pcard{background:var(--card);border:1px solid var(--b);border-radius:var(--rs);cursor:pointer;transition:border-color .15s;overflow:hidden}
+.pcard:hover{border-color:var(--bs)}
+.pcard.crisis{border-left:3px solid var(--wa)}
+.depth-bar{height:3px;background:var(--b);position:relative}
+.depth-bar-fill{position:absolute;left:0;top:0;height:100%;transition:width .3s ease}
+.depth-0 .depth-bar-fill{width:0%}
+.depth-1 .depth-bar-fill{width:25%;background:var(--ac)}
+.depth-2 .depth-bar-fill{width:55%;background:var(--pu)}
+.depth-3 .depth-bar-fill{width:80%;background:linear-gradient(90deg,var(--pu),var(--ok))}
+.depth-4 .depth-bar-fill{width:100%;background:linear-gradient(90deg,var(--ac),var(--pu),var(--ok))}
+.pcard-body{padding:.85rem .95rem}
+.card-meta{display:flex;flex-wrap:wrap;gap:.28rem;margin-bottom:.4rem;align-items:center}
+.card-title{font-weight:600;font-size:.86rem;margin-bottom:.22rem;line-height:1.3}
+.card-excerpt{font-size:.76rem;color:var(--mu);line-height:1.48;margin-bottom:.55rem}
+.depth-row{display:flex;align-items:center;gap:.5rem;padding:.45rem .95rem;border-top:1px solid var(--b);background:rgba(255,255,255,.015)}
+.depth-avatars{display:flex}
+.depth-av{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.55rem;font-weight:600;border:1.5px solid var(--card);margin-right:-5px}
+.depth-av:nth-child(1){background:var(--ac-d);color:var(--ac)}
+.depth-av:nth-child(2){background:var(--pu-d);color:var(--pu)}
+.depth-av:nth-child(3){background:var(--ok-d);color:var(--ok)}
+.depth-meta{font-family:'JetBrains Mono',monospace;font-size:.6rem;color:var(--dim)}
+.depth-status{margin-left:auto}
+.ds-open{font-family:'JetBrains Mono',monospace;font-size:.6rem;color:var(--dim)}
+.ds-accepted{font-family:'JetBrains Mono',monospace;font-size:.6rem;color:var(--pu)}
+.ds-fulfilled{font-family:'JetBrains Mono',monospace;font-size:.6rem;color:var(--ok)}
+.ds-attested{font-family:'JetBrains Mono',monospace;font-size:.6rem;color:var(--ac)}
+.card-actions{display:flex;gap:.4rem;align-items:center;padding:.5rem .95rem;border-top:1px solid var(--b)}
+.btn-help{font-size:.74rem;font-weight:600;padding:.26rem .78rem;border-radius:var(--rx);border:none;cursor:pointer;transition:opacity .15s}
+.btn-help.oa{background:var(--ac-d);color:var(--ac)}
+.btn-help.na{background:var(--pu-d);color:var(--pu)}
+.btn-help:hover{opacity:.72}
+.card-expiry{font-family:'JetBrains Mono',monospace;font-size:.62rem;color:var(--bs);margin-left:auto}
+.atl{margin-top:1.1rem}
+.atl-title{font-family:'JetBrains Mono',monospace;font-size:.62rem;color:var(--dim);letter-spacing:.08em;text-transform:uppercase;margin-bottom:.75rem}
+.atl-item{display:flex;gap:.75rem;padding-bottom:.8rem;position:relative}
+.atl-item:not(:last-child)::before{content:'';position:absolute;left:13px;top:28px;bottom:0;width:1px;background:var(--b)}
+.atl-dot{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;flex-shrink:0;border:1px solid var(--b);background:var(--el)}
+.atl-name{font-weight:600;font-size:.8rem}
+.atl-desc{font-size:.72rem;color:var(--mu);margin-top:.08rem;line-height:1.42}
+
+/* THREAD */
+#pg-thread{padding-bottom:4rem}
+.thread-shell{max-width:52rem;margin:0 auto;padding:1.4rem 1.25rem}
+.thread-shell.live-thread .loop-closed{display:none}
+.thread-shell.live-thread .fulfill-hero,
+.thread-shell.live-thread .chain-block,
+.thread-shell.live-thread .attest-kicker,
+.thread-shell.live-thread .attest-sub{display:none}
+.thread-shell.live-thread .fhint{font-size:.72rem;color:var(--dim)}
+.tbk{display:inline-flex;align-items:center;gap:.32rem;font-size:.78rem;color:var(--mu);cursor:pointer;border:none;background:none;padding:0;margin-bottom:.9rem;transition:color .15s}
+.tbk:hover{color:var(--tx)}
+.lcbar{display:flex;border:1px solid var(--b);border-radius:var(--rs);overflow-x:auto;margin-bottom:1.1rem;background:var(--panel)}
+.lcs{flex:1;min-width:85px;padding:.6rem .7rem;border-right:1px solid var(--b)}
+.lcs:last-child{border-right:none}
+.lcs-dot{width:9px;height:9px;border-radius:50%;margin-bottom:.3rem;border:1.5px solid var(--b);background:var(--el)}
+.lcs.done .lcs-dot{background:var(--ok);border-color:var(--ok);box-shadow:0 0 5px rgba(74,222,128,.4)}
+.lcs.cur .lcs-dot{background:var(--ac);border-color:var(--ac);box-shadow:0 0 5px rgba(34,211,238,.4)}
+.lcs-name{font-size:.68rem;font-weight:600}
+.lcs.done .lcs-name{color:var(--ok)}
+.lcs.cur .lcs-name{color:var(--ac)}
+.lcs.pend .lcs-name{color:var(--mu)}
+.lcs-desc{font-size:.6rem;color:var(--dim);margin-top:.08rem;line-height:1.3}
+.tevents{padding:1.05rem 1.2rem}
+.te{display:flex;gap:.7rem;position:relative;padding-bottom:.9rem}
+.te:not(:last-child)::before{content:'';position:absolute;left:13px;top:28px;bottom:0;width:1px;background:var(--b)}
+.te-av{width:28px;height:28px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:.67rem;font-weight:600}
+.av-sys{background:var(--el);color:var(--mu);border:1px solid var(--b)}
+.av-ac{background:var(--ac-d);color:var(--ac)}
+.av-pu{background:var(--pu-d);color:var(--pu)}
+.te-body{flex:1;padding-top:.04rem}
+.te-who{font-size:.76rem;font-weight:600;margin-bottom:.15rem}
+.te-who em{font-style:normal;font-weight:400;color:var(--mu);font-size:.7rem;margin-left:.28rem}
+.te-msg{font-size:.82rem;color:var(--tx);line-height:1.5}
+.te-msg.sys{color:var(--mu);font-style:italic;font-size:.76rem}
+.te-time{font-family:'JetBrains Mono',monospace;font-size:.62rem;color:var(--dim);margin-top:.22rem}
+.te-action-card{margin-top:.45rem;background:var(--card);border:1px solid var(--b);border-radius:var(--rs);padding:.7rem .85rem}
+.tac-label{font-family:'JetBrains Mono',monospace;font-size:.6rem;color:var(--mu);letter-spacing:.05em;margin-bottom:.45rem}
+.tac-btns{display:flex;gap:.45rem;flex-wrap:wrap}
+.te-accepted{display:flex;align-items:center;gap:.55rem;margin-top:.45rem;padding:.6rem .8rem;background:var(--ok-d);border:1px solid rgba(74,222,128,.18);border-radius:var(--rs)}
+.te-accepted p{font-size:.76rem;color:var(--ok);line-height:1.4}
+.reply-compose{padding:.9rem 1.2rem;border-top:1px solid var(--b);display:flex;gap:.6rem;align-items:flex-start}
+.rinput{flex:1;background:var(--card);border:1px solid var(--b);border-radius:var(--rs);color:var(--tx);font-family:'DM Sans',sans-serif;font-size:.84rem;padding:.58rem .85rem;resize:none;outline:none;min-height:56px;line-height:1.5;transition:border-color .18s}
+.rinput:focus{border-color:var(--pu)}
+.rinput::placeholder{color:var(--bs)}
+.fulfill-hero{padding:1.75rem 1.25rem 1.25rem;text-align:center;border-bottom:1px solid var(--b)}
+.fglyph{width:60px;height:60px;border-radius:50%;background:var(--ok-d);border:1px solid rgba(74,222,128,.28);display:flex;align-items:center;justify-content:center;margin:0 auto .9rem}
+.fglyph svg{animation:gIn .45s .1s cubic-bezier(.34,1.56,.64,1) both}
+.fhl{font-size:1.1rem;font-weight:700;margin-bottom:.35rem}
+.fhl span{color:var(--ok)}
+.fsub{font-size:.82rem;color:var(--mu);max-width:340px;margin:0 auto;line-height:1.55}
+.fparties{display:flex;justify-content:center;align-items:center;gap:.9rem;padding:1.1rem 1.25rem;border-bottom:1px solid var(--b)}
+.fp-node{text-align:center}
+.fp-av{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:600;margin:0 auto .35rem}
+.fp-name{font-size:.76rem;font-weight:500}
+.fp-role{font-size:.65rem;color:var(--mu);font-family:'JetBrains Mono',monospace}
+.farr{display:flex;flex-direction:column;align-items:center;gap:.12rem;color:var(--ok)}
+.farr-lbl{font-size:.6rem;color:var(--mu);font-family:'JetBrains Mono',monospace;letter-spacing:.05em}
+.chain-block{padding:.9rem 1.2rem;background:var(--card);border-bottom:1px solid var(--b)}
+.chain-lbl{font-family:'JetBrains Mono',monospace;font-size:.62rem;color:var(--mu);letter-spacing:.06em;margin-bottom:.45rem}
+.chain-entry{font-family:'JetBrains Mono',monospace;font-size:.7rem;color:var(--mu);background:var(--el);border:1px solid var(--b);border-radius:var(--rs);padding:.5rem .72rem;line-height:1.65}
+.chain-entry .h{color:var(--ac)}
+.chain-entry .g{color:var(--ok)}
+.faction{padding:1rem 1.2rem;display:flex;flex-wrap:wrap;gap:.6rem;align-items:flex-end}
+.fhint{padding:0 1.2rem .85rem;font-size:.72rem;color:var(--mu);line-height:1.45}
+.attest-kicker{font-family:'JetBrains Mono',monospace;font-size:.62rem;color:var(--ac);letter-spacing:.1em;margin-bottom:.28rem}
+.attest-title{font-weight:700;font-size:.95rem;margin-bottom:.18rem}
+.attest-sub{font-size:.78rem;color:var(--mu);line-height:1.45}
+.aabout{padding:.95rem 1.2rem;border-bottom:1px solid var(--b);display:flex;align-items:center;gap:.8rem}
+.aav{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.85rem;font-weight:600;flex-shrink:0;background:var(--ac-d);color:var(--ac)}
+.aname{font-weight:600;font-size:.88rem}
+.athread{font-size:.73rem;color:var(--mu);margin-top:.12rem}
+.aexisting{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:.68rem;color:var(--mu);text-align:right}
+.aexisting strong{color:var(--ok);font-size:.8rem;display:block}
+.acompose{padding:1rem 1.2rem;border-bottom:1px solid var(--b)}
+.vrow{margin-top:.6rem;display:flex;gap:.45rem;flex-wrap:wrap}
+.vbtn{font-size:.76rem;font-weight:500;padding:.28rem .82rem;border-radius:999px;border:1px solid var(--b);background:var(--el);color:var(--mu);cursor:pointer;transition:all .15s}
+.vbtn:hover{border-color:var(--bs);color:var(--tx)}
+.vbtn.sp{border-color:var(--ok);background:var(--ok-d);color:var(--ok)}
+.vbtn.sn{border-color:var(--ac);background:var(--ac-d);color:var(--ac)}
+.aactions{padding:.95rem 1.2rem;display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
+.ask{font-size:.73rem;color:var(--mu);cursor:pointer}
+.ask:hover{color:var(--tx)}
+.aprivacy{padding:.7rem 1.2rem;background:var(--card);border-top:1px solid var(--b);font-size:.7rem;color:var(--dim);line-height:1.45}
+.aprivacy strong{color:var(--mu)}
+.loop-closed{background:var(--panel);border:1px solid var(--b);border-radius:var(--r);overflow:hidden;margin-top:1.1rem}
+.lc-header{padding:.9rem 1.2rem;border-bottom:1px solid var(--b);display:flex;align-items:center;gap:.6rem}
+.lc-dot-ok{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 5px rgba(74,222,128,.5);flex-shrink:0}
+.lc-title{font-weight:600;font-size:.88rem}
+.lc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.lc-cell{padding:.78rem 1.1rem;border-right:1px solid var(--b)}
+.lc-cell:last-child{border-right:none}
+.lc-cell-lbl{font-family:'JetBrains Mono',monospace;font-size:.6rem;color:var(--mu);margin-bottom:.28rem}
+.lc-cell-val{font-weight:500;font-size:.8rem}
+.lc-cell-sub{font-size:.68rem;color:var(--mu);margin-top:.1rem}
+.lc-footer{padding:.78rem 1.2rem;background:var(--card);border-top:1px solid var(--b);font-size:.73rem;color:var(--mu);line-height:1.5}
+
+/* COORDINATOR */
+#pg-coord{padding-bottom:4rem}
+.coord-header{padding:1.6rem 0 1.3rem;animation:fadeUp .5s ease both}
+.coord-hl{font-size:1.45rem;font-weight:700;margin-bottom:.3rem}
+.coord-sub{font-size:.85rem;color:var(--mu);margin-bottom:.8rem}
+.coord-meta{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
+.coord-rbadge{font-family:'JetBrains Mono',monospace;font-size:.68rem;font-weight:500;padding:.2rem .58rem;border-radius:999px;border:1px solid var(--wa);background:var(--wa-d);color:var(--wa)}
+.coord-since{font-family:'JetBrains Mono',monospace;font-size:.68rem;color:var(--dim)}
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.75rem;margin-bottom:1.5rem}
+.stat-card{background:var(--panel);border:1px solid var(--b);border-radius:var(--r);padding:.95rem 1.05rem}
+.stat-lbl{font-family:'JetBrains Mono',monospace;font-size:.6rem;color:var(--mu);letter-spacing:.06em;margin-bottom:.35rem}
+.stat-val{font-size:1.6rem;font-weight:700;line-height:1;margin-bottom:.22rem}
+.stat-delta{font-size:.7rem;color:var(--mu)}
+.stat-delta.up{color:var(--ok)}
+.stat-delta.dn{color:var(--da)}
+.sc-ac .stat-val{color:var(--ac)}
+.sc-pu .stat-val{color:var(--pu)}
+.sc-ok .stat-val{color:var(--ok)}
+.sc-wa .stat-val{color:var(--wa)}
+.sc-da .stat-val{color:var(--da)}
+.sc-tx .stat-val{color:var(--tx)}
+.vel-chart{padding:1.2rem;border-bottom:1px solid var(--b)}
+.vel-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem}
+.vel-title{font-weight:600;font-size:.88rem}
+.vel-legend{display:flex;gap:.75rem}
+.vel-leg-item{display:flex;align-items:center;gap:.3rem;font-size:.68rem;color:var(--mu)}
+.vel-leg-dot{width:8px;height:8px;border-radius:50%}
+.vel-bars{display:flex;align-items:flex-end;gap:.22rem;height:80px;padding-bottom:1px;border-bottom:1px solid var(--b)}
+.vel-col{display:flex;flex-direction:column;align-items:center;gap:.12rem;flex:1}
+.vel-stack{display:flex;flex-direction:column-reverse;align-items:center;width:100%;flex:1;justify-content:flex-start;gap:.5px}
+.vel-bar-seg{width:100%;border-radius:1px 1px 0 0;min-height:1px}
+.vel-day{font-family:'JetBrains Mono',monospace;font-size:.52rem;color:var(--dim);margin-top:.3rem}
+.nwr-list{display:flex;flex-direction:column;gap:.6rem;padding:1rem 1.2rem}
+.nwr-item{display:flex;align-items:center;gap:.75rem;padding:.65rem .85rem;border-radius:var(--rs);background:var(--card);border:1px solid var(--b);cursor:pointer;transition:border-color .15s}
+.nwr-item:hover{border-color:var(--bs)}
+.nwr-item.urgent{border-left:3px solid var(--da)}
+.nwr-item.stale{border-left:3px solid var(--wa)}
+.nwr-aging{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:.58rem;font-weight:500;flex-shrink:0}
+.nwr-aging.hot{background:rgba(248,113,113,.12);color:var(--da);border:1px solid rgba(248,113,113,.25)}
+.nwr-aging.warm{background:var(--wa-d);color:var(--wa);border:1px solid rgba(251,191,36,.25)}
+.nwr-aging.cool{background:var(--el);color:var(--mu);border:1px solid var(--b)}
+.nwr-body{flex:1}
+.nwr-title{font-weight:500;font-size:.82rem;margin-bottom:.12rem}
+.nwr-meta{font-size:.68rem;color:var(--mu)}
+.nwr-age{font-family:'JetBrains Mono',monospace;font-size:.65rem;color:var(--dim);flex-shrink:0}
+.atd-chart{padding:1.1rem 1.2rem}
+.atd-grid{display:grid;grid-template-columns:repeat(12,1fr);gap:.22rem;margin-bottom:.4rem}
+.atd-cell{aspect-ratio:1;border-radius:2px;background:var(--b)}
+.atd-cell.w1{background:rgba(34,211,238,.18)}
+.atd-cell.w2{background:rgba(34,211,238,.38)}
+.atd-cell.w3{background:rgba(34,211,238,.62)}
+.atd-cell.w4{background:rgba(34,211,238,.88)}
+.atd-months{display:flex;justify-content:space-between}
+.atd-month{font-family:'JetBrains Mono',monospace;font-size:.55rem;color:var(--dim)}
+.tgraph-wrap{padding:1.1rem 1.2rem}
+.tg-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:.9rem}
+.tg-title{font-weight:600;font-size:.88rem}
+.tg-nodes{display:flex;flex-wrap:wrap;gap:.5rem}
+.tg-node{display:flex;align-items:center;gap:.4rem;padding:.32rem .65rem .32rem .32rem;border-radius:999px;border:1px solid var(--b);background:var(--card);cursor:pointer;transition:all .15s}
+.tg-node:hover{border-color:var(--bs)}
+.tg-node.hub{border-color:var(--ok);background:var(--ok-d)}
+.tg-node.act{border-color:var(--ac);background:var(--ac-d)}
+.tg-av{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.55rem;font-weight:600;flex-shrink:0}
+.tg-name{font-size:.72rem;font-weight:500}
+.tg-count{font-family:'JetBrains Mono',monospace;font-size:.6rem;color:var(--mu)}
+.ot-list{display:flex;flex-direction:column;gap:.5rem;padding:1rem 1.2rem}
+.ot-item{display:flex;align-items:center;gap:.7rem;padding:.6rem .8rem;border-radius:var(--rs);background:var(--card);border:1px solid var(--b)}
+.ot-stage{font-family:'JetBrains Mono',monospace;font-size:.6rem;font-weight:500;padding:.14rem .42rem;border-radius:999px;flex-shrink:0}
+.ot-s-acc{background:var(--pu-d);color:var(--pu);border:1px solid rgba(167,139,250,.3)}
+.ot-s-ful{background:var(--ok-d);color:var(--ok);border:1px solid rgba(74,222,128,.3)}
+.ot-body{flex:1}
+.ot-title{font-size:.8rem;font-weight:500}
+.ot-meta{font-size:.66rem;color:var(--mu);margin-top:.08rem}
+.ot-age{font-family:'JetBrains Mono',monospace;font-size:.62rem;color:var(--dim);flex-shrink:0}
+.ot-nudge{font-size:.65rem;font-weight:500;padding:.18rem .5rem;border-radius:999px;background:var(--wa-d);color:var(--wa);border:1px solid rgba(251,191,36,.25);cursor:pointer;flex-shrink:0;transition:opacity .15s}
+.ot-nudge:hover{opacity:.75}
+.hs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.75rem}
+.hs-card{background:var(--panel);border:1px solid var(--b);border-radius:var(--r);padding:.95rem 1.05rem}
+.hs-icon{font-size:1.1rem;margin-bottom:.4rem}
+.hs-label{font-weight:600;font-size:.82rem;margin-bottom:.18rem}
+.hs-val{font-family:'JetBrains Mono',monospace;font-size:.76rem;color:var(--mu)}
+.hs-signal{display:inline-flex;align-items:center;gap:.3rem;margin-top:.45rem;font-size:.68rem;font-weight:500;padding:.16rem .5rem;border-radius:999px}
+.hs-ok{background:var(--ok-d);color:var(--ok)}
+.hs-warn{background:var(--wa-d);color:var(--wa)}
+.hs-info{background:var(--ac-d);color:var(--ac)}
+.coord-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr))}
+.coord-step{padding:.85rem 1rem;border-right:1px solid var(--b)}
+.coord-step:last-child{border-right:none}
+.cs-num{font-family:'JetBrains Mono',monospace;font-size:1.3rem;font-weight:500;color:var(--b);margin-bottom:.45rem;line-height:1}
+.cs-title{font-weight:600;font-size:.82rem;margin-bottom:.22rem}
+.cs-desc{font-size:.73rem;color:var(--mu);line-height:1.45;margin-bottom:.55rem}
+
+/* FOOTER */
+footer{border-top:1px solid var(--b);padding:1.5rem 0 2rem;margin-top:2rem}
+.footer-inner{max-width:var(--mw);margin:0 auto;padding:0 1.25rem;display:flex;flex-wrap:wrap;gap:1rem;justify-content:space-between;align-items:center}
+.footer-links{display:flex;flex-wrap:wrap;gap:1.25rem}
+.footer-links a{font-size:.78rem;color:var(--mu);text-decoration:none}
+.footer-links a:hover{color:var(--tx)}
+#pg-help{padding-bottom:3rem}
+#pg-help .help-back{display:inline-block;margin-bottom:1rem;font-size:.85rem;color:var(--mu)}
+#pg-help .help-back:hover{color:var(--ac)}
+#pg-help .help-h{margin:0 0 .5rem;font-size:clamp(1.35rem,3vw,1.85rem);font-weight:700;letter-spacing:-.02em}
+#pg-help .help-lead{font-size:.9rem;color:var(--mu);line-height:1.6;margin-bottom:1.75rem;max-width:40rem}
+#pg-help .help-block{margin-top:1.35rem}
+#pg-help .help-block h2{font-size:.78rem;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);margin:0 0 .5rem}
+#pg-help .help-block p,#pg-help .help-block li{font-size:.84rem;color:var(--mu);line-height:1.58;margin:0 0 .5rem}
+#pg-help .help-block ul{margin:.35rem 0 0;padding-left:1.15rem}
+#pg-help .help-block li{margin:.28rem 0}
+#pg-help .help-links{display:flex;flex-wrap:wrap;gap:.65rem 1rem;margin-top:1.75rem;padding-top:1.25rem;border-top:1px solid var(--b)}
+#pg-help .help-links a{font-size:.82rem;color:var(--ac)}
+#pg-help .help-links a:hover{text-decoration:underline}
+.d2d-strip{font-size:.76rem;line-height:1.45;color:var(--mu);padding:.55rem .75rem;border-radius:var(--rs);background:var(--el);border:1px solid var(--b);margin-bottom:.75rem}
+.d2d-strip strong{color:var(--tx);font-weight:600}
+.board-meta-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem .75rem;margin:-.15rem 0 .7rem;font-size:.7rem;color:var(--dim)}
+.board-refresh-btn{font-size:.68rem;padding:.24rem .55rem;border-radius:var(--rs);border:1px solid var(--b);background:var(--el);color:var(--mu);cursor:pointer;font-family:inherit}
+.board-refresh-btn:hover{border-color:var(--bs);color:var(--tx)}
+.board-empty{text-align:center;padding:1.75rem 1rem;color:var(--mu);font-size:.82rem;line-height:1.55;max-width:22rem;margin:0 auto}
+.board-empty strong{color:var(--tx);font-weight:600}
+.board-new-hint{margin:0 0 .55rem;font-size:.72rem;color:var(--ac);line-height:1.4}
+.pcard-new{box-shadow:inset 3px 0 0 var(--pu)}
+.land-d2d-lead{max-width:38rem;margin:0 auto;text-align:center;font-size:.84rem;line-height:1.58;color:var(--mu);padding:0 1.1rem}
+.land-d2d-more{margin:.4rem auto 0;max-width:38rem;text-align:center}
+.land-d2d-link{font-size:.8rem;color:var(--ac);background:none;border:none;cursor:pointer;padding:.25rem;font-family:inherit;text-decoration:underline;text-underline-offset:.14em}
+.land-d2d-link:hover{color:var(--tx)}
+.thread-topbar{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem 1.1rem;margin-bottom:.9rem}
+.thread-topbar .tbk{margin-bottom:0}
+.tbk-help{font-size:.78rem;color:var(--ac);cursor:pointer;border:none;background:none;padding:0;font-family:inherit;text-decoration:underline;text-underline-offset:.14em}
+.tbk-help:hover{color:var(--tx)}
+.footer-right{display:flex;align-items:center;gap:.65rem}
+.contrast-btn{background:transparent;border:1px solid var(--b);border-radius:var(--rs);color:var(--mu);font-size:.75rem;padding:.28rem .72rem;cursor:pointer;transition:all .15s}
+.contrast-btn:hover{border-color:var(--bs);color:var(--tx)}
+.dl-btn{background:var(--ac-d);color:var(--ac);border:1px solid rgba(34,211,238,.3);font-family:'DM Sans',sans-serif;font-size:.75rem;font-weight:600;border-radius:var(--rs);padding:.28rem .72rem;cursor:pointer;transition:all .15s;text-decoration:none;display:inline-flex;align-items:center;gap:.3rem}
+.dl-btn:hover{background:var(--ac);color:#05111a}
+html.hc{--bg:#000;--panel:#0a0a0a;--card:#111;--el:#1a1a1a;--b:#4a5568;--bs:#718096;--tx:#fff;--mu:#cbd5e0}
+.resilience-banner{background:var(--wa-d);border-bottom:1px solid rgba(251,191,36,.35);padding:.55rem 1rem;font-size:.78rem;color:var(--wa);line-height:1.45}
+.resilience-banner-inner{max-width:var(--mw);margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:.55rem .85rem;justify-content:center;text-align:center}
+#connResilienceBannerText{flex:1 1 12rem;max-width:42rem}
+.resilience-actions{display:flex;flex-wrap:wrap;gap:.4rem;justify-content:center}
+.resilience-btn{padding:.28rem .65rem;font-size:.72rem;border-radius:var(--rs);border:1px solid rgba(251,191,36,.4);background:transparent;color:var(--tx);cursor:pointer;font-family:inherit;transition:border-color .15s,background .15s}
+.resilience-btn:hover{border-color:var(--wa);background:rgba(251,191,36,.1)}
+.resilience-btn-ac{background:rgba(251,191,36,.18);font-weight:600;color:var(--tx)}
+html.hc .resilience-banner{border-bottom-color:rgba(251,191,36,.5)}
+.modal-overlay{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:1.25rem;animation:fadeUp .25s ease both}
+.modal-overlay[hidden]{display:none!important}
+.modal-box{background:var(--panel);border:1px solid var(--b);border-radius:var(--r);padding:1.35rem 1.5rem;max-width:26rem;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+.modal-box h3{font-size:1.05rem;margin-bottom:.65rem;font-weight:700}
+.modal-box p{font-size:.84rem;color:var(--mu);line-height:1.55;margin-bottom:1rem}
+.modal-actions{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:flex-end}
+#step1EdgeAuth{background:var(--card);border:1px dashed var(--b);border-radius:var(--rs);padding:.85rem 1rem;margin-top:.75rem}
+</style>
+</head>
+<body>
+<div class="toast-area" id="toastArea"></div>
+<div id="pilotPackNudge" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="pilotPackNudgeTitle" hidden>
+  <div class="modal-box">
+    <h3 id="pilotPackNudgeTitle">You’re in</h3>
+    <p id="pilotPackNudgeBody">This browser will keep you signed in while you use Doorstep. On a <strong>new device or cleared browser</strong>, use the same join flow your organizer gave you — or email sign-in if your group turned that on.</p>
+    <p id="pilotPackNudgeBackupLine" class="priv-hint" style="font-size:.8rem;margin:-.4rem 0 1rem;line-height:1.5">Optional: save a small backup file (like a spare key). Anyone with it can post as you — keep it private.</p>
+    <div class="modal-actions" id="pilotPackNudgeActions">
+      <button type="button" class="btn btn-gh" onclick="window.dismissPilotPackNudge()">Got it</button>
+      <button type="button" class="btn btn-ac" id="pilotPackNudgeDownloadBtn" onclick="window.exportPilotPackFile();window.dismissPilotPackNudge()">Save optional backup file</button>
+    </div>
+  </div>
+</div>
+<div id="app">
+
+<div id="connResilienceBanner" class="resilience-banner" role="alert" aria-live="assertive" hidden>
+  <div class="resilience-banner-inner">
+    <span id="connResilienceBannerText"></span>
+    <div class="resilience-actions">
+      <button type="button" class="resilience-btn resilience-btn-ac" onclick="goPage('app');setTimeout(function(){document.getElementById('nickname')?.focus()},200)">Board &amp; Retry</button>
+      <button type="button" class="resilience-btn" onclick="dismissResilienceBanner()">Dismiss</button>
+    </div>
+  </div>
+</div>
+
+<!-- NAV -->
+<nav class="gnav">
+  <div class="gnav-inner">
+    <button class="nav-logo" onclick="goPage('landing')">
+      <svg width="26" height="22" viewBox="0 0 44 38" fill="none">
+        <rect x="0" y="31" width="44" height="7" rx="2" fill="#22d3ee"/>
+        <rect x="7" y="18" width="30" height="11" rx="3" fill="none" stroke="#22d3ee" stroke-width="2.8"/>
+        <rect x="15" y="5" width="14" height="11" rx="3" fill="none" stroke="#a78bfa" stroke-width="2.8"/>
+      </svg>
+      <span class="nav-wm">Doorstep</span>
+    </button>
+    <div class="nav-links">
+      <button class="nl active" id="nl-landing" onclick="goPage('landing')">Home</button>
+      <button type="button" class="nl" id="nl-app" onclick="goPage('app')">Board<span class="nav-badge" id="navBoardBadge" hidden aria-live="polite">0</span></button>
+      <button class="nl cnl" id="nl-coord" onclick="goPage('coord')">Coordinator</button>
+      <button class="nl" id="nl-help" onclick="goPage('help')">Help</button>
+    </div>
+    <div class="nav-r">
+      <div class="s-ind"><div class="s-dot" id="navDot"></div><span id="navStatus">not connected</span></div>
+      <button type="button" class="btn-cnav" id="navQuickBoard" onclick="goPage('app');setTimeout(()=>document.getElementById('nickname')?.focus(),300)">Board →</button>
+    </div>
+  </div>
+</nav>
+
+<!-- LANDING -->
+<div id="pg-landing" class="page active">
+  <div class="land-hero">
+    <div class="land-logo">
+      <svg width="72" height="61" viewBox="0 0 44 38" fill="none">
+        <rect x="0" y="31" width="44" height="7" rx="2" fill="#22d3ee"/>
+        <rect x="7" y="18" width="30" height="11" rx="3" fill="none" stroke="#22d3ee" stroke-width="2.2"/>
+        <rect x="15" y="5" width="14" height="11" rx="3" fill="none" stroke="#a78bfa" stroke-width="2.2"/>
+      </svg>
+    </div>
+    <h1 class="land-hl">Post what you need.<br><span class="g">Offer what you have.</span></h1>
+    <p class="land-sub" id="landHeroLead">A neighborhood help board — just your group. Ask for a hand, offer skills or stuff, see what neighbors posted. No endless feed from a distant company.</p>
+    <div class="land-chips"><span class="chip">Neighbors</span><span class="chip">Helping hands</span><span class="chip">Private to your group</span><span class="chip">No corporate feed</span><span class="chip tech-chip">Peer-to-peer</span></div>
+    <div class="land-join-choice" id="landJoinChoice">
+      <p class="land-join-q">How do you want to start?</p>
+      <div class="land-join-btns">
+        <button type="button" class="btn btn-ac" id="btnLandJoinOrganizer">I have something from my organizer</button>
+        <button type="button" class="btn btn-gh" id="btnLandJoinExplore">I’m exploring / we don’t have a host yet</button>
+      </div>
+      <div id="landJoinPathOrganizer" class="land-join-panel" hidden>
+        <p class="land-join-panel-text">Great — your organizer usually gives you a <strong>desktop app</strong> or a <strong>link to this site</strong>. Tap <strong>Open the board</strong>, choose a nickname, and follow what they sent you (the desktop app often fills in the rest automatically).</p>
+        <button type="button" class="btn btn-ac btn-sm" onclick="goPage('app')">Open the board →</button>
+      </div>
+      <div id="landJoinPathExplore" class="land-join-panel" hidden>
+        <p class="land-join-panel-text"><strong>Browse without joining:</strong> you can open the board and try the demo. To post for real, someone in your area needs to run a small <strong>neighborhood node</strong> (or you can learn how below). It’s simpler than it sounds — but it does take a host.</p>
+        <p class="land-join-panel-text" style="margin-top:.5rem"><button type="button" class="btn btn-ac btn-sm" onclick="goPage('app')">Open the board →</button> <button type="button" class="btn btn-gh btn-sm" onclick="goForOrganizers()">For organizers &amp; hosts →</button></p>
+      </div>
+    </div>
+    <details class="land-privacy-details">
+      <summary>How privacy works</summary>
+      <p>Posts and chats stay in <strong>your group’s network</strong>, not on a central company server. Your organizer runs the bit that keeps everyone in sync. If you use the <strong>website</strong>, they may give you an extra step the first time; the <strong>desktop app</strong> usually keeps more on your device.</p>
+    </details>
+    <div class="slabel" style="margin-top:1.35rem"><span>everyday rhythm</span></div>
+    <p class="land-d2d-lead" id="landD2dHint"><strong>1.</strong> Open <strong>Board</strong>. <strong>2.</strong> Connect once. <strong>3.</strong> Post or read. <strong>4.</strong> Chat when someone helps. No buzzes from us — check the board when you can.</p>
+    <p class="land-d2d-more"><button type="button" class="land-d2d-link" onclick="goHelpAnchor('start-here')">Simple steps (Help)</button></p>
+    <div class="land-cta">
+      <button class="btn btn-ac" onclick="goPage('app')">Open the board →</button>
+      <button type="button" class="btn btn-gh" id="btnLandCoord" onclick="goPage('coord')">Coordinator view</button>
+    </div>
+    <div class="live-preview">
+      <div class="lp-label" id="lpCardLabel">· EXAMPLE POST ·</div>
+      <div class="lp-card" onclick="goPage('thread')">
+        <div class="lp-meta"><span class="pill p-need">need</span><span class="pill p-crisis">⚠ urgent</span><span class="pill p-cat">🌿 Food</span><span class="pill p-reg">North Side</span></div>
+        <div class="lp-title">Looking for baby formula — 0–6 months</div>
+        <div class="lp-body">Shops are closed and we've run out. Any brand works. Will cook dinner in return.</div>
+        <div class="lp-act"><button class="btn-help na" onclick="event.stopPropagation();goPage('app')">I can help with this</button><span class="lp-depth">1 thank-you · 6h ago</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="shell" style="padding-bottom:3rem">
+    <div class="slabel"><span>how it works</span></div>
+    <div class="how-grid">
+      <div class="how-card"><div class="how-num">01</div><div class="how-title">Connect</div><div class="how-desc" id="howCardConnectDesc">Pick a nickname. Your group already set up the “wire” — app or browser, your organizer said which.</div></div>
+      <div class="how-card"><div class="how-num">02</div><div class="how-title">Post</div><div class="how-desc">Say what you can give or what you need. Only people in your group’s network see it.</div></div>
+      <div class="how-card"><div class="how-num">03</div><div class="how-title">Browse</div><div class="how-desc">Scroll the board. Tap filters to narrow by offer, need, or urgent.</div></div>
+      <div class="how-card"><div class="how-num">04</div><div class="how-title">Finish up</div><div class="how-desc">Chat in the thread, tap done when it’s over, optional thank-you — no stars or likes.</div></div>
+    </div>
+    <div class="slabel" style="margin-top:2.5rem"><span>trust loop</span></div>
+    <div class="loop-strip">
+      <div class="loop-step"><div class="ls-icon">📡</div><div class="ls-name">Post</div><div class="ls-desc">You share it</div></div>
+      <div class="loop-step"><div class="ls-icon">🤝</div><div class="ls-name">Accept</div><div class="ls-desc">Someone says yes</div></div>
+      <div class="loop-step"><div class="ls-icon">💬</div><div class="ls-name">Chat</div><div class="ls-desc">In the thread</div></div>
+      <div class="loop-step"><div class="ls-icon">✅</div><div class="ls-name">Done</div><div class="ls-desc">Mark finished</div></div>
+      <div class="loop-step"><div class="ls-icon">🌱</div><div class="ls-name">Note</div><div class="ls-desc">Say thanks</div></div>
+    </div>
+    <div style="margin-top:2.5rem;text-align:center">
+      <button class="btn btn-ac" onclick="goPage('app')" style="margin-right:.6rem">Open the board →</button>
+      <button class="btn btn-gh" type="button" onclick="void downloadSelf()" title="Release link if configured, else doorstep.webhapp from this host, else offline HTML snapshot">⬇ Download app</button>
+    </div>
+  </div>
+  <footer><div class="footer-inner"><div class="footer-links"><a href="#" onclick="event.preventDefault();goPage('help')">Help</a><a href="./pilot.html">Get the app</a><a href="./pilot.html#for-organizers">For organizers</a><a href="https://www.holochain.org/" target="_blank" rel="noopener noreferrer">Holochain</a><a href="https://github.com/ta10101/doorstep" target="_blank" rel="noopener noreferrer">Code</a></div><div class="footer-right"><button class="contrast-btn" onclick="document.documentElement.classList.toggle('hc')">High contrast</button><button class="dl-btn" type="button" onclick="void downloadSelf()" title="Release link if configured, else doorstep.webhapp from this host, else offline HTML snapshot">⬇ Download app</button></div></div></footer>
+</div>
+
+<!-- HELP -->
+<div id="pg-help" class="page">
+  <div class="shell" style="padding-top:1.75rem">
+    <a class="help-back" href="#" onclick="event.preventDefault();goPage('landing')">← Home</a>
+    <h1 class="help-h">Help — simple steps</h1>
+    <p class="help-lead" id="helpPageLead">Doorstep is a small <strong>neighborhood help board</strong>. You and your group are on the same network — not the whole internet.</p>
+    <div class="help-block" id="start-here">
+      <h2>Start here (4 steps)</h2>
+      <ol style="margin:0;padding-left:1.2rem;line-height:1.65;font-size:.92rem">
+        <li style="margin:.35rem 0">Tap <strong>Board</strong> at the top.</li>
+        <li id="helpLiConnect" style="margin:.35rem 0">Tap <strong>Connect as me</strong> (or what your organizer told you). Type a <strong>nickname</strong> others will see.</li>
+        <li style="margin:.35rem 0">Write a post or read what’s on the board.</li>
+        <li style="margin:.35rem 0">If someone helps you, open the <strong>chat</strong>, then mark <strong>done</strong> and say thanks if you want.</li>
+      </ol>
+    </div>
+    <div class="help-block" id="when-connection-drops">
+      <h2>If it’s stuck or says “not connected”</h2>
+      <ul style="margin:0;padding-left:1.2rem;line-height:1.6;font-size:.92rem">
+        <li id="helpLiRetry" style="margin:.3rem 0">Tap <strong>Retry</strong> on the Board page (Step 1).</li>
+        <li style="margin:.3rem 0">Check Wi‑Fi. Wait a few seconds — posts can be slow to show up.</li>
+        <li style="margin:.3rem 0">See a <strong>yellow bar</strong>? Read it — it usually says <strong>Board &amp; Retry</strong>.</li>
+        <li id="helpLiOrganizer" style="margin:.3rem 0">Still broken? Ask your <strong>organizer</strong> — they fix the server side.</li>
+      </ul>
+    </div>
+    <div class="help-block">
+      <h2>What others see</h2>
+      <p id="helpWhatOthersSee" style="font-size:.92rem;line-height:1.6;margin:0">Your <strong>nickname</strong> and posts go to people in <strong>your group’s network</strong>. There is no big-company “for you” feed. If you use the <strong>website</strong>, your organizer may give you a link and a short code to paste — only if they said so.</p>
+    </div>
+    <div class="help-block">
+      <h2>Safety</h2>
+      <p id="helpSafety" style="font-size:.92rem;line-height:1.6;margin:0"><strong>Urgent</strong> in the app is <strong>not</strong> 911. Real emergency → call your local emergency number. Meet strangers in safe, public places when you can. Problems in the group → talk to your <strong>organizer</strong>.</p>
+    </div>
+    <div class="help-block" id="helpForHostsBlock">
+      <h2>For people running the tech</h2>
+      <p style="font-size:.92rem;line-height:1.6;margin:0"><a href="./pilot.html">Get the app</a> — install files for neighbors and hosts. <a href="./pilot.html#for-organizers">For organizers</a> — node and hosting checklist (<a href="https://github.com/ta10101/doorstep/blob/main/docs/DOORSTEP_SOCIAL_SETUP.md" target="_blank" rel="noopener noreferrer">full docs</a>). <a href="https://github.com/ta10101/doorstep" target="_blank" rel="noopener noreferrer">Code</a>. <a href="https://www.holochain.org/" target="_blank" rel="noopener noreferrer">Holochain</a>.</p>
+    </div>
+    <div class="help-links">
+      <a href="#" onclick="event.preventDefault();goPage('app')">Open Board</a>
+      <a href="./pilot.html">Get the app</a>
+      <a href="./pilot.html#for-organizers">For organizers</a>
+      <a href="#" onclick="event.preventDefault();goPage('landing')">Home</a>
+    </div>
+  </div>
+  <footer><div class="footer-inner"><div class="footer-links"><a href="#" onclick="event.preventDefault();goPage('help')">Help</a><a href="./pilot.html">Get the app</a><a href="./pilot.html#for-organizers">For organizers</a><a href="https://www.holochain.org/" target="_blank" rel="noopener noreferrer">Holochain</a><a href="https://github.com/ta10101/doorstep" target="_blank" rel="noopener noreferrer">Code</a></div><div class="footer-right"><button class="contrast-btn" onclick="document.documentElement.classList.toggle('hc')">High contrast</button><button class="dl-btn" type="button" onclick="void downloadSelf()" title="Release link if configured, else doorstep.webhapp from this host, else offline HTML snapshot">⬇ Download app</button></div></div></footer>
+</div>
+
+<!-- BOARD -->
+<div id="pg-app" class="page">
+  <div class="shell">
+    <header class="app-header">
+      <div class="app-brand">
+        <svg width="40" height="34" viewBox="0 0 44 38" fill="none"><rect x="0" y="31" width="44" height="7" rx="2" fill="#22d3ee"/><rect x="7" y="18" width="30" height="11" rx="3" fill="none" stroke="#22d3ee" stroke-width="2.2"/><rect x="15" y="5" width="14" height="11" rx="3" fill="none" stroke="#a78bfa" stroke-width="2.2"/></svg>
+        <h1 class="brand-title">Doorstep</h1>
+      </div>
+      <p class="app-tagline" id="appTagline">Helping people near you. Your data stays with you and neighbors — not a corporation.</p>
+      <div class="app-chips"><span class="chip">Neighbors</span><span class="chip">Helping hands</span><span class="chip">Private group</span><span class="chip tech-chip">Peer-to-peer</span></div>
+    </header>
+    <nav class="flow-strip">
+      <div class="fs active" onclick="scrollToId('step1',this)"><span class="fs-n">1</span><div><div class="fs-name" id="flowStep1Name">Connect</div><div class="fs-sub" id="flowStep1Sub">Link the app</div></div><div class="fs-bar"></div></div>
+      <div class="fs" onclick="scrollToId('step2',this)"><span class="fs-n">2</span><div><div class="fs-name" id="flowStep2Name">Post</div><div class="fs-sub" id="flowStep2Sub">Offer or ask</div></div><div class="fs-bar"></div></div>
+      <div class="fs" onclick="scrollToId('step3',this)"><span class="fs-n">3</span><div><div class="fs-name" id="flowStep3Name">Board</div><div class="fs-sub" id="flowStep3Sub">Find &amp; help</div></div><div class="fs-bar"></div></div>
+    </nav>
+    <section class="panel ac" id="step1" style="margin-bottom:1.2rem">
+      <div class="ph" style="display:flex;align-items:center;gap:.7rem">
+        <span class="sbadge sb1">STEP 1</span>
+        <div><div id="step1Heading" style="font-weight:600;font-size:.92rem">Connect</div><div id="step1Subtitle" style="font-size:.76rem;color:var(--mu);margin-top:.08rem">Hook up once. <strong>Desktop app?</strong> Usually just nickname + Connect. <strong>Website only?</strong> Your organizer gives the rest (or use Try shared demo to practice).</div></div>
+        <div style="margin-left:auto;display:flex;align-items:center;gap:.4rem"><div class="s-dot" id="connDot"></div><span style="font-family:'JetBrains Mono',monospace;font-size:.68rem;color:var(--dim)" id="connStatus">not connected</span></div>
+      </div>
+      <div class="pb">
+        <p class="priv-hint" id="launcherFirstBanner" hidden style="margin:0 0 .75rem;padding:.55rem .75rem;background:rgba(34,211,238,.08);border-radius:8px;line-height:1.45;font-size:.78rem;border:1px solid rgba(34,211,238,.35)"><strong>Desktop app</strong> — you’re already in the right place. Pick a nickname and tap <strong>Connect as me</strong>. You can ignore the extra fields unless your organizer asked you to use them.</p>
+        <div class="conn-grid">
+          <div class="field"><label for="nickname" id="nicknameLabel">NICKNAME</label><input class="inp" id="nickname" type="text" placeholder="e.g. solarpunk_sara" autocomplete="off"></div>
+          <div class="field" id="step1AppUrlRow"><label for="appUrl">Board address</label><input class="inp" id="appUrl" type="text" value="ws://localhost:8888" placeholder="Only if your organizer said to use the website"></div>
+          <div class="field" id="step1AgentRow"><label for="agentKey">Your ID</label><input class="inp" id="agentKey" type="text" placeholder="Fills in after you connect"></div>
+          <div class="field" id="step1DnaRow"><label for="dnaHash">Group stamp</label><input class="inp" id="dnaHash" type="text" placeholder="Fills in after you connect"></div>
+        </div>
+        <div id="demoPersonaRow" class="field" hidden style="margin:.35rem 0 .85rem">
+          <span class="mlabel">Demo role</span>
+          <div style="display:flex;flex-wrap:wrap;gap:1.1rem;margin-top:.4rem;align-items:center">
+            <label style="display:inline-flex;align-items:center;gap:.45rem;cursor:pointer;font-size:.86rem;color:var(--tx)"><input type="radio" name="demoPersona" value="needhelp" checked /> I need help <span style="color:var(--dim);font-family:'JetBrains Mono',monospace;font-size:.68rem">demo_needhelp</span></label>
+            <label style="display:inline-flex;align-items:center;gap:.45rem;cursor:pointer;font-size:.86rem;color:var(--tx)"><input type="radio" name="demoPersona" value="helper" /> I can help <span style="color:var(--dim);font-family:'JetBrains Mono',monospace;font-size:.68rem">demo_helper</span></label>
+          </div>
+          <p class="priv-hint" id="demoPersonaBrowserOnly" hidden style="margin-top:.5rem;line-height:1.45;font-size:.72rem"></p>
+        </div>
+        <div class="conn-actions" style="flex-wrap:wrap">
+          <button type="button" class="btn btn-ac" id="btnTryDemo" onclick="doConnectDemo()">Try a demo board</button>
+          <button type="button" class="btn btn-ac" id="btnConnectAsMe" onclick="doConnect()">Connect as me</button>
+          <button type="button" class="btn btn-gh" id="btnCopyAppUrl" onclick="copyAppUrl()">Copy URL</button>
+          <button type="button" class="btn btn-gh" id="btnRetryConnect" onclick="retryConnect()">Retry</button>
+        </div>
+        <p class="priv-hint" id="step1SimpleReconnect" hidden style="margin-top:.5rem;line-height:1.45;font-size:.76rem"><button type="button" class="btn btn-gh btn-sm" onclick="retryConnect()">Posts not loading? Try again</button></p>
+        <p class="priv-hint" id="step1ConnHintPrimary" style="margin-top:.65rem;line-height:1.45;font-size:.76rem"><strong>Try shared demo</strong> = look around on a shared practice board. <strong>Connect as me</strong> = your real group — desktop app or what your organizer sent.</p>
+        <div id="step1EdgeAuth" hidden>
+          <p class="priv-hint" style="margin:0 0 .55rem;line-height:1.45;font-size:.74rem"><strong>Join with email</strong> (when your group offers it): one-time sign-up, confirm the link, then this site can <strong>remember you</strong> when you come back — same idea as other sites, without extra jargon.</p>
+          <div class="conn-grid" style="margin-bottom:.5rem">
+            <div class="field"><label for="edgeAuthEmail">Email</label><input class="inp" id="edgeAuthEmail" type="email" autocomplete="email" placeholder="you@example.com"></div>
+            <div class="field"><label for="edgeAuthNickReg">Nickname (register)</label><input class="inp" id="edgeAuthNickReg" type="text" autocomplete="off" placeholder="Shown on posts"></div>
+          </div>
+          <div class="conn-actions" style="margin-bottom:.65rem">
+            <button type="button" class="btn btn-gh btn-sm" id="btnEdgeAuthRegister">Send confirm link</button>
+            <button type="button" class="btn btn-gh btn-sm" id="btnEdgeAuthBootstrap">I’ve confirmed my email — continue</button>
+          </div>
+          <p class="priv-hint" style="margin:0 0 .45rem;line-height:1.45;font-size:.72rem"><strong>New phone or cleared browser?</strong> Use <strong>Email me a new link</strong>, open the message, then tap <strong>I’ve confirmed my email — continue</strong>.</p>
+          <div class="conn-actions">
+            <button type="button" class="btn btn-gh btn-sm" id="btnEdgeAuthRecover">Email me a new link</button>
+          </div>
+          <p class="priv-hint" id="edgeAuthMessage" style="margin:.6rem 0 0;line-height:1.45;font-size:.72rem;color:var(--dim)" aria-live="polite"></p>
+        </div>
+        <div id="step1PersonalPilotExtras">
+        <p class="priv-hint" id="pilotComingSoonBanner" hidden style="margin:0 0 .65rem;padding:.55rem .7rem;background:var(--card2, #1a1f2e);border-radius:8px;line-height:1.45;font-size:.78rem;border:1px solid var(--b)"><strong>Your own pilot account</strong> (separate from the shared demo) isn’t activated on this build yet — use <strong>Try shared demo</strong> below. We’ll turn on per-person tickets when the cohort is ready.</p>
+        <div class="field" style="margin-top:.75rem">
+          <label for="pilotInterfaceToken">Join code (only if your organizer sent one)</label>
+          <textarea class="inp" id="pilotInterfaceToken" rows="2" placeholder="What they sent — often a long number list. Skip if you only use the desktop app." autocomplete="off" style="font-family:ui-monospace,monospace;font-size:.72rem;min-height:2.6rem"></textarea>
+        </div>
+        <div class="field" style="margin-top:.45rem">
+          <label for="pilotZomeSigning">Second block (only if they sent two)</label>
+          <textarea class="inp" id="pilotZomeSigning" rows="2" placeholder="Only if they sent a second block — same idea as the first. Otherwise leave empty." autocomplete="off" style="font-family:ui-monospace,monospace;font-size:.72rem;min-height:2.6rem"></textarea>
+        </div>
+        <label for="rememberPilotOnDevice" class="priv-hint" style="display:flex;align-items:flex-start;gap:.5rem;margin-top:.65rem;line-height:1.45;font-size:.74rem;cursor:pointer">
+          <input type="checkbox" id="rememberPilotOnDevice" style="margin-top:.15rem" />
+          <span><strong>Stay signed in on this browser</strong> — we’ll fill things in next time (anyone using this browser can see it). <strong>Another device?</strong> Use your organizer’s join steps or email sign-in if available.</span>
+        </label>
+        <div class="conn-actions" style="flex-wrap:wrap;margin-top:.5rem">
+          <button type="button" class="btn btn-gh" onclick="exportPilotPackFile()">Save backup login file</button>
+          <button type="button" class="btn btn-gh" onclick="document.getElementById('pilotPackFile').click()">Load backup login file…</button>
+          <input type="file" id="pilotPackFile" accept="application/json,.json" hidden />
+          <button type="button" class="btn btn-gh" onclick="forgetPilotPackOnDevice()">Forget saved pilot</button>
+        </div>
+        <p class="priv-hint" style="margin-top:.5rem;line-height:1.45;font-size:.72rem"><strong>Extra backup (optional):</strong> after connecting, you can save a small file below — like a spare house key. Prefer <strong>email sign-in</strong> when your group offers it. If you use two devices at once, things can get out of sync; one device at a time is simpler. Anyone with the backup file can act as you.</p>
+        <p class="priv-hint" id="step1NewUserHint" style="margin-top:.85rem;line-height:1.45"><strong>New?</strong> Missing code → ask your organizer, or <strong>Try shared demo</strong>. After Connect works, the ID boxes fill in by themselves. <strong>Home</strong> still has a fake board to click around.</p>
+        </div>
+        <p class="priv-hint" id="step1DisconnectedHint" style="margin-top:.65rem;line-height:1.45"><strong>Disconnected?</strong> Internet blip or nap mode — tap <strong>Retry</strong> here or <strong>Board &amp; Retry</strong> on the yellow bar. Nickname usually stays.</p>
+      </div>
+    </section>
+    <div class="main-grid">
+      <section class="panel pu" id="step2">
+        <div class="ph" style="display:flex;align-items:center;gap:.7rem"><span class="sbadge sb2">STEP 2</span><div><div id="step2Heading" style="font-weight:600;font-size:.92rem">Write a post</div><div id="step2Sub" style="font-size:.76rem;color:var(--mu);margin-top:.08rem">What do you have to give, or need from neighbors?</div></div></div>
+        <div class="pb">
+          <div class="kind-grid">
+            <div class="kind-card so" id="kindOffer" onclick="setKind('offer')"><div class="ki">🤝</div><div class="kl">I can help</div><div class="kd">Offer a skill, time, or thing</div></div>
+            <div class="kind-card" id="kindNeed" onclick="setKind('need')"><div class="ki">🙋</div><div class="kl">I need help</div><div class="kd">Ask the neighborhood</div></div>
+          </div>
+          <div id="step2MainFields" style="display:flex;flex-direction:column;gap:.75rem">
+            <div class="field"><label for="postTitle" id="postTitleLabel">TITLE</label><input class="inp pu" id="postTitle" type="text" placeholder="e.g. 'Can lend a cargo bike this weekend'"></div>
+            <div class="field"><label for="postBody" id="postBodyLabel">DETAILS</label><textarea class="tarea" id="postBody" rows="4" placeholder="Describe what you're offering or need."></textarea></div>
+            <div id="step2ExtraFields">
+            <div class="field"><label for="postRegion">REGION</label><input class="inp pu" id="postRegion" type="text" placeholder="North Side" list="rl"><datalist id="rl"><option value="North Side"><option value="South End"><option value="East Village"><option value="Downtown"></datalist></div>
+            <div class="field"><div class="label-like">CATEGORY</div><div class="cat-bar"><span class="ctag" onclick="toggleCat(this)">🚗 Transport</span><span class="ctag" onclick="toggleCat(this)">🛠 Skills</span><span class="ctag" onclick="toggleCat(this)">🌿 Food</span><span class="ctag" onclick="toggleCat(this)">👶 Childcare</span><span class="ctag" onclick="toggleCat(this)">📦 Stuff</span><span class="ctag" onclick="toggleCat(this)">🏠 Space</span><span class="ctag" onclick="toggleCat(this)">🌐 Digital</span><span class="ctag" onclick="toggleCat(this)">💬 Companionship</span></div></div>
+            <div class="field"><label for="postContact">CONTACT (OPTIONAL)</label><input class="inp pu" id="postContact" type="text" placeholder="Signal: @handle, or leave blank for in-app"></div>
+            </div>
+            <div class="crisis-row" id="crisisRow"><input type="checkbox" id="crisisCheck"><span id="crisisLabel">⚠ Mark as urgent / crisis — neighbors see this first</span></div>
+            <p class="priv-hint" id="step2PrivacyHint"><strong>Privacy:</strong> Your post only goes to people you’re linked with. It’s stamped with your ID so others can’t fake being you.</p>
+            <button class="btn btn-ok btn-fw" id="btnSendPost" onclick="sendPost()">Send my post →</button>
+          </div>
+        </div>
+      </section>
+      <section class="panel ok" id="step3">
+        <div class="ph" style="display:flex;align-items:center;gap:.7rem"><span class="sbadge sb3">STEP 3</span><div><div id="step3Heading" style="font-weight:600;font-size:.92rem">Neighborhood board</div><div id="step3BoardLead" style="font-size:.76rem;color:var(--mu);margin-top:.08rem">Posts from people you’re connected to. The colored strip shows how busy a thread is.</div></div></div>
+        <div class="pb" style="padding-bottom:.5rem">
+          <div class="d2d-strip" id="boardD2dHint" aria-live="polite"><strong>Demo mode.</strong> Sample posts below. Connect in Step 1 to load your pilot’s real neighborhood board.</div>
+          <div class="board-meta-row" id="boardRefreshRow" hidden>
+            <span id="boardRefreshMeta"></span>
+            <button type="button" class="board-refresh-btn" onclick="void refreshOffers()">Refresh board</button>
+          </div>
+          <p class="board-new-hint" id="boardNewHint" hidden></p>
+          <div class="search-row"><input class="sinput" type="search" id="searchInput" placeholder="Search posts…" oninput="renderBoard()"></div>
+          <div class="search-row" id="boardRegionFilterRow"><input class="sinput" type="text" id="boardRegionFilter" placeholder="Area name (optional) — same spelling as on posts" oninput="refreshOffers()"></div>
+          <div class="fbar"><span class="fpill af" onclick="setFilter('all',this)">All</span><span class="fpill" onclick="setFilter('offer',this)">Offers</span><span class="fpill" onclick="setFilter('need',this)">Needs</span><span class="fpill cf" onclick="setFilter('crisis',this)">⚠ Urgent</span></div>
+          <div class="post-list" id="postList"></div>
+          <div class="atl" id="boardAfterConnectTeach" style="margin-top:1.1rem;padding-top:1rem;border-top:1px solid var(--b)">
+            <div class="atl-title">What happens after you connect</div>
+            <div class="atl-item"><div class="atl-dot">📡</div><div><div class="atl-name">Your post spreads</div><div class="atl-desc">After you connect, your post reaches neighbors you’re linked with — no one big server owns it.</div></div></div>
+            <div class="atl-item"><div class="atl-dot">🤝</div><div><div class="atl-name">Someone accepts</div><div class="atl-desc">They tap to help. You both get a chat thread.</div></div></div>
+            <div class="atl-item"><div class="atl-dot">✅</div><div><div class="atl-name">Done &amp; thank-you</div><div class="atl-desc">Either person can mark it finished. You can write a short thank-you — not likes or stars.</div></div></div>
+            <div class="atl-item"><div class="atl-dot">🌱</div><div><div class="atl-name">Humans in charge</div><div class="atl-desc">Your group picks the rules for an area. Problems go to real people, not a secret formula.</div></div></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+  <footer><div class="footer-inner"><div class="footer-links"><a href="#" onclick="event.preventDefault();goPage('help')">Help</a><a href="./pilot.html">Get the app</a><a href="./pilot.html#for-organizers">For organizers</a><a href="https://www.holochain.org/" target="_blank" rel="noopener noreferrer">Holochain</a><a href="https://github.com/ta10101/doorstep" target="_blank" rel="noopener noreferrer">Code</a></div><div class="footer-right"><button class="contrast-btn" onclick="document.documentElement.classList.toggle('hc')">High contrast</button><button class="dl-btn" type="button" onclick="void downloadSelf()" title="Release link if configured, else doorstep.webhapp from this host, else offline HTML snapshot">⬇ Download app</button></div></div></footer>
+</div>
+
+<!-- THREAD -->
+<div id="pg-thread" class="page">
+  <div class="thread-shell">
+    <div class="thread-topbar">
+      <button type="button" class="tbk" onclick="goPage('app')">← board</button>
+      <button type="button" class="tbk-help" onclick="goPage('help')">Using Doorstep</button>
+    </div>
+    <div class="lcbar" id="threadLcbar">
+      <div class="lcs done"><div class="lcs-dot"></div><div class="lcs-name" data-thread-stage="posted">Posted</div><div class="lcs-desc">You opened this thread</div></div>
+      <div class="lcs pend"><div class="lcs-dot"></div><div class="lcs-name" data-thread-stage="taken">Accepted</div><div class="lcs-desc">—</div></div>
+      <div class="lcs pend"><div class="lcs-dot"></div><div class="lcs-name" data-thread-stage="progress">In progress</div><div class="lcs-desc">—</div></div>
+      <div class="lcs pend"><div class="lcs-dot"></div><div class="lcs-name" data-thread-stage="done">Fulfilled</div><div class="lcs-desc">—</div></div>
+      <div class="lcs pend"><div class="lcs-dot"></div><div class="lcs-name" data-thread-stage="thanks">Attested</div><div class="lcs-desc">—</div></div>
+    </div>
+    <div class="panel pu" style="margin-bottom:1rem">
+      <div class="ph">
+        <div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-bottom:.4rem" id="threadPills"></div>
+        <h2 style="font-weight:700;font-size:1rem;margin-bottom:.2rem" id="threadTitle">Open a post from the board</h2>
+        <p style="font-size:.78rem;color:var(--mu)" id="threadBody">Connect, then open a card from the board. Chats, “done,” and thank-yous save in your app on your device.</p>
+        <div id="threadActions" class="card-actions" style="border-top:none;padding-left:0;padding-right:0;flex-wrap:wrap"></div>
+      </div>
+      <div class="tevents" id="threadEvents"></div>
+      <div class="reply-compose"><textarea class="rinput" id="replyInput" placeholder="Add a message to the thread…"></textarea><button class="btn btn-pu btn-sm" onclick="sendReply()" style="margin-top:.1rem">Send</button></div>
+    </div>
+    <div class="slabel" id="fulfillSection"><span>mark as fulfilled</span></div>
+    <div class="panel ok" id="threadFulfillPanel" style="margin-bottom:1rem">
+      <div class="fulfill-hero">
+        <div class="fglyph"><svg width="26" height="26" viewBox="0 0 26 26" fill="none"><circle cx="13" cy="13" r="10" stroke="#4ade80" stroke-width="1.4" fill="none"/><path d="M8.5 13l3 3 6-6" stroke="#4ade80" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="fhl">Something real <span>happened</span></div>
+        <div class="fsub">When you mark done, both people get a saved record on their devices. No random company owns that story.</div>
+      </div>
+      <div class="fparties">
+        <div class="fp-node"><div class="fp-av" style="background:var(--pu-d);color:var(--pu)">NM</div><div class="fp-name">nour_mutual</div><div class="fp-role">posted the need</div></div>
+        <div class="farr"><svg width="36" height="14" viewBox="0 0 36 14" fill="none"><line x1="2" y1="7" x2="28" y2="7" stroke="#4ade80" stroke-width=".9" opacity=".5"/><path d="M25 4l5 3-5 3" stroke="#4ade80" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="farr-lbl">fulfilled</div></div>
+        <div class="fp-node"><div class="fp-av" style="background:var(--ac-d);color:var(--ac)">JR</div><div class="fp-name">javi_repair</div><div class="fp-role">offered the help</div></div>
+      </div>
+      <div class="chain-block"><div class="chain-lbl">WHAT GETS SAVED (SIMPLE VERSION)</div><div class="chain-entry">“Done” note {<br>&nbsp;&nbsp;who helped: <span class="h">javi</span><br>&nbsp;&nbsp;note: "Sofa moved Saturday — brought a dolly, done in 90 min"<br>&nbsp;&nbsp;signed by both sides<br>&nbsp;&nbsp;status: <span class="g">Finished</span><br>}</div></div>
+      <div class="faction"><div class="field" style="flex:1;min-width:190px"><label for="fulfillNote">OPTIONAL NOTE</label><input class="inp ok" id="fulfillNote" type="text" placeholder="Sofa moved Saturday…" style="height:40px"></div><button class="btn btn-ok" onclick="doFulfill()">Mark fulfilled →</button></div>
+      <p class="fhint" id="fulfillHint">Either person can tap the button when it’s time.</p>
+    </div>
+    <div class="slabel" id="attestSection"><span>write a thank-you note</span></div>
+    <div class="panel ac" id="threadAttestPanel" style="margin-bottom:1rem">
+      <div class="ph"><div class="attest-kicker">OPTIONAL · ONLY THIS CHAT</div><div class="attest-title">Leave a note about javi_repair</div><div class="attest-sub">It sticks to this thread only — not a public profile. People read it to understand what happened here.</div></div>
+      <div class="aabout"><div class="aav">JR</div><div><div class="aname">javi_repair</div><div class="athread">re: Help moving a sofa · East Village · fulfilled</div></div><div class="aexisting"><strong>7</strong>thank-yous<br>in this network</div></div>
+      <div class="acompose"><div class="mlabel" style="margin-bottom:.4rem">YOUR NOTE</div><textarea class="tarea" id="attestText" rows="3" placeholder="Javi showed up on time, brought a dolly, and helped put the bed back together. Would ask again." style="border-color:var(--ac)"></textarea><div class="vrow"><span class="vbtn sp" id="vPos" onclick="setValence('pos')">✓ Glad</span><span class="vbtn" id="vNeu" onclick="setValence('neu')">○ OK / neutral</span></div></div>
+      <div class="aactions"><button class="btn btn-ac" onclick="doAttest()">Save thank-you →</button><span class="ask" onclick="toast('OK — you can write it later in this thread.','info')">Skip for now</span></div>
+      <div class="aprivacy"><strong>What this is:</strong> A signed note on <em>this</em> thread only. Not stars or likes for the whole internet. You can’t delete it after — write something true.</div>
+    </div>
+    <div class="loop-closed">
+      <div class="lc-header"><div class="lc-dot-ok"></div><div class="lc-title">Thread complete · thank-you saved</div></div>
+      <div class="lc-grid">
+        <div class="lc-cell"><div class="lc-cell-lbl">TYPE</div><div class="lc-cell-val">Thank-you note</div><div class="lc-cell-sub" style="color:var(--ok)">signed · shared with neighbors</div></div>
+        <div class="lc-cell"><div class="lc-cell-lbl">ABOUT</div><div class="lc-cell-val">javi_repair</div><div class="lc-cell-sub">this thread only</div></div>
+        <div class="lc-cell"><div class="lc-cell-lbl">TONE</div><div class="lc-cell-val" style="color:var(--ok)">Glad / positive</div><div class="lc-cell-sub">can’t be deleted after</div></div>
+        <div class="lc-cell"><div class="lc-cell-lbl">TRUST</div><div class="lc-cell-val">javi_repair</div><div class="lc-cell-sub" style="color:var(--ok)">now has 8 thank-yous</div></div>
+      </div>
+      <div class="lc-footer">You did it: someone asked, someone helped, you talked, you finished, maybe you said thanks. That story stays in the app — yours and your neighbors’.</div>
+    </div>
+  </div>
+</div>
+
+<!-- COORDINATOR -->
+<div id="pg-coord" class="page">
+  <div class="shell">
+    <header class="coord-header">
+      <h1 class="coord-hl">Coordinator</h1>
+      <p class="coord-sub">Numbers that show if your neighborhood board is active.</p>
+      <div class="coord-meta"><span class="coord-rbadge" id="coordRegionBadge">All areas</span><span class="coord-since" id="coordPilotMeta">Uses the same area filter as the board</span><button class="btn btn-wa btn-sm" style="margin-left:auto" onclick="copyInviteLink()">Copy invite link</button></div>
+    </header>
+    <div class="stat-grid">
+      <div class="stat-card sc-ac"><div class="stat-lbl">OPEN POSTS</div><div class="stat-val" id="coordStatOpen">—</div><div class="stat-delta" id="coordStatOpenHint">everything open right now</div></div>
+      <div class="stat-card sc-pu"><div class="stat-lbl">OPEN NEEDS</div><div class="stat-val" id="coordStatNeeds">—</div><div class="stat-delta" id="coordStatNeedsHint">“I need help” posts</div></div>
+      <div class="stat-card sc-ok"><div class="stat-lbl">FULFILLED (TOTAL)</div><div class="stat-val" id="coordStatFulfilled">—</div><div class="stat-delta" id="coordStatFulfilledHint">marked done</div></div>
+      <div class="stat-card sc-wa"><div class="stat-lbl">IN FLIGHT</div><div class="stat-val" id="coordStatInflight">—</div><div class="stat-delta">someone said yes, not done yet</div></div>
+      <div class="stat-card sc-tx"><div class="stat-lbl">THANK-YOU NOTES</div><div class="stat-val" id="coordStatAttest">—</div><div class="stat-delta">notes people wrote</div></div>
+      <div class="stat-card sc-da"><div class="stat-lbl">URGENT OPEN</div><div class="stat-val" id="coordStatCrisis">—</div><div class="stat-delta">still marked urgent</div></div>
+    </div>
+    <p class="coord-sub" id="coordStatusLine" style="margin-top:-0.5rem;font-size:.8rem"></p>
+    <div class="slabel"><span>posts over the last 8 weeks</span></div>
+    <div class="panel" style="margin-bottom:1.25rem"><div class="vel-chart"><div class="vel-header"><div class="vel-title">Weekly posts by type</div><div class="vel-legend"><div class="vel-leg-item"><div class="vel-leg-dot" style="background:var(--ac)"></div>Offers</div><div class="vel-leg-item"><div class="vel-leg-dot" style="background:var(--pu)"></div>Needs</div><div class="vel-leg-item"><div class="vel-leg-dot" style="background:var(--ok)"></div>Fulfilled</div></div></div><div class="vel-bars" id="velBars"></div></div></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.2rem;margin-bottom:1.25rem">
+      <div><div class="slabel"><span>needs waiting for help</span></div><div class="panel"><div class="ph" style="display:flex;align-items:center;justify-content:space-between"><div><div style="font-weight:600;font-size:.88rem">Needs — nobody has said yes yet</div><div style="font-size:.74rem;color:var(--mu);margin-top:.08rem">Oldest first. If they sit too long, check who’s connected.</div></div><span class="pill p-crisis">3 stale</span></div><div class="nwr-list" id="nwrList"></div></div></div>
+      <div><div class="slabel"><span>thank-you notes · 12 weeks</span></div><div class="panel"><div class="ph"><div style="font-weight:600;font-size:.88rem">People saying thanks</div><div style="font-size:.74rem;color:var(--mu);margin-top:.08rem">Each square is one week. Darker = more notes.</div></div><div class="atd-chart"><div class="atd-grid" id="atdGrid"></div><div class="atd-months"><span class="atd-month">Jan</span><span class="atd-month">Feb</span><span class="atd-month">Mar</span></div></div></div></div>
+    </div>
+    <div class="slabel"><span>who writes the most thank-yous</span></div>
+    <div class="panel" style="margin-bottom:1.25rem"><div class="tgraph-wrap"><div class="tg-header"><div class="tg-title">Neighbors with the most thank-you notes</div><div style="font-size:.73rem;color:var(--mu)">These people help a lot of threads feel “real.” If they go quiet, check in.</div></div><div class="tg-nodes" id="tgNodes"></div></div></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.2rem;margin-bottom:1.25rem">
+      <div><div class="slabel"><span>threads that might need a ping</span></div><div class="panel"><div class="ph"><div style="font-weight:600;font-size:.88rem">Someone said yes — not marked done</div><div style="font-size:.74rem;color:var(--mu);margin-top:.08rem">A kind reminder can help people finish up.</div></div><div class="ot-list" id="otList"></div></div></div>
+      <div><div class="slabel"><span>how the network feels (sample)</span></div><div class="hs-grid" id="coordHealthGrid"><div class="hs-card"><div class="hs-icon">📡</div><div class="hs-label">How far posts travel</div><div class="hs-val">avg 11.2 neighbors/post</div><div class="hs-signal hs-ok">● healthy</div></div><div class="hs-card"><div class="hs-icon">⏱</div><div class="hs-label">How fresh the board is</div><div class="hs-val">last post 2h ago</div><div class="hs-signal hs-ok">● active</div></div><div class="hs-card"><div class="hs-icon">🔑</div><div class="hs-label">Lost-device backup</div><div class="hs-val">0 waiting</div><div class="hs-signal hs-info">● not needed</div></div><div class="hs-card"><div class="hs-icon">⚠</div><div class="hs-label">Urgent posts</div><div class="hs-val">2 open · 1 old</div><div class="hs-signal hs-warn">● check these</div></div><div class="hs-card"><div class="hs-icon">🌐</div><div class="hs-label">People online</div><div class="hs-val">84 devices</div><div class="hs-signal hs-ok">● looks good</div></div><div class="hs-card"><div class="hs-icon">🛡</div><div class="hs-label">Safety reports</div><div class="hs-val">0 waiting</div><div class="hs-signal hs-ok">● none waiting</div></div></div></div>
+    </div>
+    <div class="slabel"><span>starter checklist for your group</span></div>
+    <div class="panel wa" style="margin-bottom:2rem">
+      <div class="ph" style="display:flex;align-items:center;gap:.7rem"><span style="font-family:'JetBrains Mono',monospace;font-size:.6rem;font-weight:500;padding:.16rem .48rem;border-radius:999px;background:var(--wa-d);color:var(--wa);border:1px solid rgba(251,191,36,.3)">START HERE</span><div><div style="font-weight:600;font-size:.9rem">About five minutes to a real board</div><div style="font-size:.74rem;color:var(--mu);margin-top:.08rem">Snap a picture of step 4 to share in your group chat.</div></div></div>
+      <div class="coord-steps">
+        <div class="coord-step"><div class="cs-num">01</div><div class="cs-title">Region on posts</div><div class="cs-desc">Agree as a group what to put in <strong>Region</strong> on each post so the board filter matches your neighborhood.</div><button class="btn btn-wa btn-sm" onclick="pilotOpenMeshSetup()">Open post form →</button></div>
+        <div class="coord-step"><div class="cs-num">02</div><div class="cs-title">Add a few posts</div><div class="cs-desc">Empty boards feel boring — add two or three real offers or needs.</div><button class="btn btn-wa btn-sm" onclick="goPage('app')">Compose →</button></div>
+        <div class="coord-step"><div class="cs-num">03</div><div class="cs-title">Share the link</div><div class="cs-desc">One link. Friends land on real posts, not a long tour.</div><button class="btn btn-wa btn-sm" onclick="copyInviteLink()">Copy link →</button></div>
+        <div class="coord-step"><div class="cs-num">04</div><div class="cs-title">Watch it grow</div><div class="cs-desc">Each new person joins the network. You don’t need a fancy admin console.</div><button class="btn btn-wa btn-sm" onclick="pilotSeeMeshActivity()">See activity →</button></div>
+      </div>
+    </div>
+  </div>
+  <footer><div class="footer-inner"><div class="footer-links"><a href="#" onclick="event.preventDefault();goPage('help')">Help</a><a href="./pilot.html">Get the app</a><a href="./pilot.html#for-organizers">For organizers</a><a href="https://www.holochain.org/" target="_blank" rel="noopener noreferrer">Holochain</a><a href="https://github.com/ta10101/doorstep" target="_blank" rel="noopener noreferrer">Code</a></div><div class="footer-right"><button class="contrast-btn" onclick="document.documentElement.classList.toggle('hc')">High contrast</button><button class="dl-btn" type="button" onclick="void downloadSelf()" title="Release link if configured, else doorstep.webhapp from this host, else offline HTML snapshot">⬇ Download app</button></div></div></footer>
+</div>
+
+</div><!-- #app -->
+
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

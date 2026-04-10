@@ -1,0 +1,54 @@
+# Doorstep public repo — copy to Git_Doorstep_release/.gitignore after export (via prepare-git-doorstep-release.ps1).
+# Keep in sync with root .gitignore where it matters; this file is stricter for release trees.
+
+.cursor/
+/target
+node_modules/
+**/node_modules/
+dist/
+.DS_Store
+*.happ
+*.dna
+*.webhapp
+workdir/
+dnas/*/workdir/*.dna
+.env
+.env.*
+!.env.example
+!**/.env.example
+!.env.*.example
+!**/.env.*.example
+!ui/.env.production
+.hc
+*.log
+npm-debug.log*
+__pycache__/
+*.pyc
+coverage/
+.vitest/
+.cache/
+ui/dist/
+ui/.env.local
+ui/.env.development.local
+
+# Secrets & local ledgers
+SECRETS.local.md
+**/SECRETS.local.md
+
+# Local script overrides (your real host/key — never publish)
+scripts/*.local.ps1
+scripts/*.local.sh
+sync-doorstep-social-bundle.local.ps1
+
+# Editor / OS
+Thumbs.db
+*.swp
+*.sqlite
+*.sqlite-journal
+
+# Build / bundle outputs not shipped as source
+workdir/edge-bundle/
+
+# Optional: IDE (uncomment if your team agrees)
+# .vscode/
+# .idea/

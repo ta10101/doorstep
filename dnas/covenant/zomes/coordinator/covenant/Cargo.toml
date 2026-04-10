@@ -1,0 +1,14 @@
+[package]
+name = "covenant"
+version = "1.0.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+name = "covenant"
+
+[dependencies]
+covenant_integrity = { workspace = true }
+hdk = { workspace = true }
+holochain_serialized_bytes = { workspace = true }
+serde = { workspace = true }

@@ -1,0 +1,52 @@
+{
+  "name": "covenant-dev",
+  "version": "1.0.0",
+  "description": "Doorstep — Holochain 0.6 neighborhood mutual aid hApp (zomes + Vite UI)",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ta10101/doorstep.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ta10101/doorstep/issues"
+  },
+  "homepage": "https://github.com/ta10101/doorstep#readme",
+  "license": "MIT",
+  "workspaces": [
+    "tests",
+    "ui"
+  ],
+  "scripts": {
+    "build:zomes": "cross-env \"RUSTFLAGS=--cfg getrandom_backend=\\\"custom\\\"\" node scripts/cargo-run.cjs build --release --target wasm32-unknown-unknown --workspace",
+    "build:happ": "npm run build:zomes && node scripts/run-hc.cjs app pack workdir --recursive",
+    "build:webhapp": "node scripts/ensure-ui-icon.cjs && npm run build -w ui && node scripts/zip-ui-dist.cjs && npm run build:happ && node scripts/hc-web-app-pack.cjs",
+    "test": "npm run build:happ && npm exec -w ui -- tsc --noEmit && npm exec -w tests -- tsc --noEmit && npm run test:tryorama",
+    "test:quick": "npm run build:happ && npm exec -w ui -- tsc --noEmit && npm exec -w tests -- tsc --noEmit && npm exec -w tests -- vitest run vitest-smoke.test.ts",
+    "test:tryorama": "npm t -w tests",
+    "test:multiconductor": "npm run build:happ && cross-env COVENANT_TRYORAMA_MULTICONDUCTOR=1 npm exec -w tests -- vitest run multiconductor_flow.test.ts",
+    "reinstall": "node -e \"require('fs').rmSync('node_modules',{recursive:true,force:true});\" && npm install",
+    "ci": "npm ci && npm test",
+    "dev": "npm run dev -w ui",
+    "dev:env": "node scripts/covenant-dev-env.mjs",
+    "dev:env:dual": "cross-env COVENANT_DUAL_DEMO=1 node scripts/covenant-dev-env.mjs",
+    "dev:conductor": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-local-conductor.ps1",
+    "dev:check-backend": "node scripts/check-dev-backend.mjs",
+    "list-app-interfaces": "node scripts/list-app-interfaces.cjs",
+    "edge:bundle": "npm run build -w ui && npm run build:happ && node scripts/prepare-edge-bundle.cjs",
+    "edge:site": "npm run build:webhapp && node scripts/prepare-edge-bundle.cjs",
+    "dev:ui": "npm run dev -w ui",
+    "postinstall": "node scripts/apply-tryorama-bootstrap.cjs",
+    "release:export": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/prepare-git-doorstep-release.ps1"
+  },
+  "devDependencies": {
+    "@holochain/client": "^0.20.0",
+    "archiver": "^7.0.1",
+    "cross-env": "^7.0.3",
+    "playwright": "^1.49.1",
+    "pngjs": "^7.0.0"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=9.0.0"
+  }
+}

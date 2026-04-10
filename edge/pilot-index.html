@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+{{DEPLOY_SITE_META}}
+  <meta name="app-version" content="{{APP_VERSION}}" />
+  <title>{{DISPLAY_NAME}} — get the app</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&display=swap');
+    :root { font-family: 'Geist', system-ui, sans-serif; background: #0F0E0C; color: #F5F1EB; line-height: 1.5; }
+    body { max-width: 42rem; margin: 2rem auto; padding: 0 1.25rem 3rem; }
+    h1 { font-family: 'Instrument Serif', Georgia, serif; font-size: 1.5rem; font-style: italic; font-weight: 400; color: #F5F1EB; }
+    a { color: #e8c49a; }
+    a:hover { color: #f5e6d3; }
+    .box { background: #171614; border: 1px solid #2A2825; border-radius: 8px; padding: 1rem 1.1rem; margin: 1rem 0; }
+    code { background: #1c1a17; padding: 0.12rem 0.35rem; border-radius: 4px; font-size: 0.88em; word-break: break-all; }
+    ul { padding-left: 1.2rem; }
+    .hint { font-size: 0.9rem; color: #6B6760; }
+    .roles { display: grid; gap: 0.75rem; margin-top: 0.5rem; }
+    @media (min-width: 32rem) { .roles { grid-template-columns: 1fr 1fr; } }
+    .role { border: 1px solid #2A2825; border-radius: 8px; padding: 0.75rem 0.9rem; background: #171614; }
+    .role h2 { font-size: 0.95rem; color: #6B6760; margin: 0 0 0.35rem; text-transform: uppercase; letter-spacing: 0.06em; }
+    .role p { margin: 0; font-size: 0.9rem; color: #F5F1EB; }
+    .site-foot { font-size: 0.82rem; color: #6B6760; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid #2A2825; }
+    .powered-holo { text-align: center; font-size: 0.68rem; margin: 1.25rem 0 0; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(107, 103, 96, 0.75); }
+    .powered-holo a { color: inherit; text-decoration: none; font-weight: 500; }
+    .powered-holo a:hover { color: #C17B3F; }
+    .mesh-box ol { margin: 0.35rem 0 0; padding-left: 1.2rem; color: #cbd5e1; font-size: 0.9rem; line-height: 1.55; }
+    .mesh-box li { margin: 0.35rem 0; }
+    details.dev-only { margin-top: 1rem; border: 1px solid #2A2825; border-radius: 8px; padding: 0.5rem 0.75rem; background: #171614; }
+    details.dev-only summary { cursor: pointer; color: #6B6760; font-size: 0.82rem; }
+    .board-cta { font-size: 1.05rem; margin: 1rem 0 0.5rem; }
+  </style>
+</head>
+<body>
+  <h1>Get {{DISPLAY_NAME}}</h1>
+  <p class="hint" style="margin:0 0 0.5rem">Bundle version <strong>{{APP_VERSION}}</strong> · neighbors first; technical details for hosts are below.</p>
+
+  <p class="board-cta"><a href="{{LINK_APP}}"><strong>Open the {{DISPLAY_NAME}} board in your browser →</strong></a></p>
+  <p class="hint">Use this if your organizer sent you a link here. Prefer the <strong>desktop app</strong> when you have it — keys stay on your device.</p>
+
+  <div class="box mesh-box">
+    <p><strong>Neighbors (recommended)</strong></p>
+    <ol>
+      <li>Download <strong><code>doorstep.webhapp</code></strong> below — install bundle for <strong>Kangaroo</strong> / holochain launcher.</li>
+      <li>Open it in your desktop launcher. The bundled app fills connection details for you.</li>
+      <li>Pick a nickname and connect.</li>
+    </ol>
+    <p class="hint" style="margin:0.65rem 0 0"><strong>No desktop?</strong> Use the <a href="{{LINK_APP}}">browser board</a> with the connection info your organizer shares.</p>
+  </div>
+
+  <div class="box mesh-box" id="for-organizers">
+    <span id="operator-mesh" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true"></span>
+    <p><strong>For organizers &amp; node hosts</strong></p>
+    <ol>
+      <li><strong>Install the hApp</strong> — put <code>doorstep.happ</code> on your Holochain conductor (link below).</li>
+      <li><strong>Browser pilots</strong> — expose the app WebSocket with <strong>TLS</strong> (<code>wss://</code>) and allow this site’s origin.</li>
+      <li><strong>Onboard neighbors</strong> — share <code>doorstep.webhapp</code> + launcher, or the browser link + ticket for hosted-only pilots.</li>
+    </ol>
+    <p class="hint" style="margin:0.65rem 0 0">Full checklist: <a href="{{URL_OPERATOR_DOCS}}" target="_blank" rel="noopener noreferrer">operator docs</a></p>
+  </div>
+
+  <div class="box">
+    <p><strong>Who are you?</strong></p>
+    <div class="roles">
+      <div class="role">
+        <h2>Neighbor / pilot</h2>
+        <p><strong>First choice:</strong> <code>doorstep.webhapp</code> + launcher. <strong>Or</strong> the <a href="{{LINK_APP}}">browser board</a> with organizer instructions.</p>
+      </div>
+      <div class="role">
+        <h2>Operator</h2>
+        <p>Install <code>doorstep.happ</code>, wire TLS + app WebSocket. See <a href="{{URL_OPERATOR_DOCS}}" target="_blank" rel="noopener noreferrer">operator docs</a> and <strong>For organizers</strong> above.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="box">
+    <p><strong>Install URLs</strong> (if your stack installs from a URL)</p>
+    <ul>
+      <li><strong>.webhapp</strong> (neighbors)<br><a href="{{LINK_WEBHAPP}}">{{LINK_WEBHAPP}}</a></li>
+      <li><strong>.happ</strong> (operators)<br><a href="{{LINK_HAPP}}">{{LINK_HAPP}}</a></li>
+    </ul>
+    <p class="hint">If <code>.webhapp</code> 404s, run <code>npm run build:webhapp</code> then <code>npm run edge:bundle</code> on your build machine.</p>
+  </div>
+
+  <div class="box">
+    <p><strong>Downloads</strong></p>
+    <ul>
+      <li><a href="{{LINK_WEBHAPP}}" download>doorstep.webhapp</a></li>
+      <li><a href="{{LINK_HAPP}}" download>doorstep.happ</a></li>
+    </ul>
+  </div>
+
+  {{INSTALL_NOTE}}
+
+  <details class="dev-only">
+    <summary>Building this site (developers only)</summary>
+    <p class="hint" style="margin:0.65rem 0 0">Bake absolute URLs when packaging:</p>
+    <p><code>DOORSTEP_EDGE_BASE_URL=https://your-edge-host npm run edge:bundle</code></p>
+    <p class="hint">PowerShell: <code>$env:DOORSTEP_EDGE_BASE_URL="https://your-edge-host"; npm run edge:bundle</code></p>
+    <p class="hint">Optional env: <code>DOORSTEP_EDGE_DISPLAY_NAME</code>, <code>DOORSTEP_EDGE_SITE_TAG</code>. Legacy <code>COVENANT_EDGE_*</code> still works.</p>
+  </details>
+
+  <p class="site-foot">{{DISPLAY_NAME}} v{{APP_VERSION}} · <a href="{{URL_OPERATOR_DOCS}}" target="_blank" rel="noopener noreferrer">Operator docs</a> · <a href="{{LINK_APP}}">Board</a></p>
+  <p class="powered-holo">Powered by <a href="https://www.holochain.org/" target="_blank" rel="noopener noreferrer">Holochain</a> · <a href="{{LINK_APP}}#/help">read more</a></p>
+</body>
+</html>

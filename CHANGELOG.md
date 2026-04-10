@@ -1,0 +1,45 @@
+# Changelog
+
+All notable changes to this project are documented here. Coordinator-only zome updates that keep the same integrity DNA should be noted under each release; integrity zome changes imply a new DNA hash and network partition — call that out explicitly in release notes.
+
+## [Unreleased]
+
+### Tooling
+
+- **`scripts/run-hc.cjs` + `scripts/hc-bin.cjs`:** resolve **`hc`** on Windows, WSL (incl. **`hc.exe`** on `/mnt/c/...`), or **`HC_BIN`** override; **`build:happ`** and **`hc-web-app-pack`** use it.
+- **`npm run edge:bundle`:** production UI + **`pilot.html`** + **`artifacts/`** → **`workdir/edge-bundle/`**; optional **`DOORSTEP_EDGE_BASE_URL`** (legacy **`COVENANT_EDGE_BASE_URL`**) for absolute install links.
+- **`npm run edge:site`:** **`build:webhapp`** then edge bundle (includes **`.webhapp`** in artifacts).
+- **`scripts/covenant-dev-env.mjs`:** **`COVENANT_PUBLIC_APP_WS_URL`**, **`COVENANT_ALLOWED_ORIGINS`**, **`COVENANT_APP_INTERFACE_PORT`** (pin port on first attach), **`COVENANT_TOKEN_EXPIRY_SECONDS`**, **`COVENANT_ENV_OUT`** for remote Edge / tighter pilots.
+- **`npm run list-app-interfaces`**, **`scripts/vps-patch-hello-nginx-covenant-wss.py`**, **`edge/vps/hello-nginx-wss-snippet.conf.example`:** discover app ports and add **`wss`** **`/covenant/ws`** on the hello nginx stack.
+- **`scripts/run-with-admin-ws.ps1`:** Windows helper — checks **`127.0.0.1`** admin forward, then **`list-app-interfaces`** or **`dev:env`** (avoids wrong-directory / paste mistakes).
+- **`scripts/vps-holo-admin-bridge.sh`**, **`scripts/vps-wscat-admin.sh`**, **`scripts/vps-wscat-bridge.sh`:** VPS admin reachability (Docker + socat) and quick **wscat** checks; **`docs/CONNECTIVITY_AND_PORTS.md`** §G documents **`-L …:BRIDGE_IP:4445`** for Holo edgenode.
+- **`scripts/list-app-interfaces.cjs`**, **`scripts/covenant-dev-env.mjs`:** send **`Origin`** on admin WebSocket (Holochain **`Missing Origin header`** / **400** without it); optional **`COVENANT_ADMIN_WS_ORIGIN`**.
+- **`scripts/vps-holo-app-ws-bridge.sh`**, **`docs/CONNECTIVITY_AND_PORTS.md`** §H: app WS loopback inside edgenode → socat publish port; **`hello`** on **`holo-edge-net`**; nginx **`/covenant/ws`** → **`holo-edgenode:<publish>`**.
+- **`scripts/covenant-dev-launcher.bat`**, **`scripts/install-covenant-desktop-shortcut.ps1`:** one-click / Desktop **Covenant Dev** launcher for **`npm run dev`** on Windows.
+- **`scripts/wsl-setup-ubuntu-node.sh`:** optional Ubuntu NodeSource + build-essential install.
+
+### Documentation
+
+- **`docs/PLAN_DOORSTEP_EDGE.md`:** Phase B/C/D; **edge-bundle** + **B.7**; **firewall / gossip** checklist for peer reachability.
+- **`docs/PHASE_B_RUNBOOK.md`**, **`edge/README.md`**, **`edge/nginx-snippet.conf.example`**, **`docs/WSL_SETUP.md`**, **`docs/WORLD_OF_AI_EDGE_COVENANT.md`** (example Edge site integration).
+- **`docs/PORTABLE_INSTALL.md`:** remote Edge **`dev:env`** env vars.
+- **`docs/CONNECTIVITY_AND_PORTS.md`:** §G SSH tunnel for admin WS; §H pin app port + nginx **`wss`**.
+- **`README.md`:** WSL setup link; VPS demo pointers.
+
+### UI
+
+- Clearer, shorter copy for Connect, board, coordinator, thread, and toasts (friendlier reading level).
+- Connect fields labeled **YOUR ID CODE** / **APP CODE** in **`ui/index.html`**.
+
+## [1.0.0] - 2026-04-04
+
+### Release (pilot / distribution)
+
+- **Packaging:** `npm run build:webhapp` produces `workdir/covenant.webhapp` (UI zip + `.happ`) for Launcher / Kangaroo / Moss-style distribution; `npm run build:happ` produces `workdir/covenant.happ`.
+- **CI:** GitHub Actions runs `npm test` and `npm run build:webhapp` under Holonix 0.6 (`nix develop`).
+- **UI:** Vite + TypeScript shell wired to coordinator zome (board, thread, coordinator dashboard, thread replies, fulfill, attestations after fulfill, reports).
+- **Tests:** Tryorama flows in `tests/` (shared conductor; optional multi-conductor script documented in README).
+
+### Zomes (summary)
+
+- Offers/needs, accept, in progress, fulfill, cancel, steward reports, thread replies, thread-level attestations (post-fulfill), coordinator stats and list surfaces.

@@ -1,0 +1,24 @@
+# Covenant hApp: Nix (Holonix 0.6) + npm test (repo root = this folder)
+name: Covenant CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@v14
+        with:
+          extra-conf: |
+            experimental-features = nix-command flakes
+
+      - uses: DeterminateSystems/magic-nix-cache-action@v8
+
+      - name: npm ci, test, and webhapp pack
+        run: nix develop --accept-flake-config -c bash -lc 'npm ci && npm test && npm run build:webhapp'
