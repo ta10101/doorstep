@@ -1,0 +1,15 @@
+---
+manifest_version: "0"
+name: covenant
+description: "Neighborhood mutual aid and crisis mesh"
+roles:
+  - name: covenant
+    provisioning:
+      strategy: create
+      deferred: false
+    dna:
+      path: "../dnas/covenant/workdir/covenant.dna"
+      modifiers:
+        network_seed: ~
+        properties: ~
+      clone_limit: 5000

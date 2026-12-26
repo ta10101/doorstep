@@ -8,7 +8,7 @@ import {
   type NetworkConfig,
   type Player,
   type PlayerApp,
-} from "@holochain/tryorama";
+} from "@holochain-open-dev/tryorama";
 import { expect, test } from "vitest";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -23,7 +23,7 @@ const happBundle: { type: "path"; value: string } = {
   value: happPath,
 };
 
-/** One conductor = one local DHT; avoids flaky multi-conductor P2P (Tryorama + HC 0.6 on WSL). */
+/** One conductor = one local DHT; avoids flaky multi-conductor P2P (Tryorama + HC 0.6/0.7 on WSL). */
 const tryoramaNetwork: NetworkConfig = {
   initiateIntervalMs: 200,
   minInitiateIntervalMs: 200,
@@ -246,6 +246,42 @@ test("invalid transition: cancel after commit fails", async () => {
     await pause(settleMs);
 
     await expect(aliceCall("cancel_offer", root)).rejects.toThrow();
+  });
+});
+
+test("integrity rules reject invalid entries", async () => {
+  await runScenario(async (scenario) => {
+    const players = await playersOnSharedConductor(scenario, 1);
+    const [alice] = await scenario.installSameAppForPlayers(
+      {
+        appBundleSource: happBundle,
+        options: { networkSeed: scenario.networkSeed },
+      },
+      players,
+    );
+    const aliceCall = getZomeCaller(cellFor(alice), ZOME);
+
+    const valid = {
+      kind: 0,
+      crisis_mode: false,
+      region_code: "rules",
+      title: "Offer ride",
+      body: "",
+      expires_ts: Math.floor(Date.now() / 1000) + 86_400,
+    };
+    await aliceCall("create_offer_or_need", valid);
+
+    // These limits live only in the integrity zome, so the messages prove `validate` ran.
+    await expect(
+      aliceCall("create_offer_or_need", { ...valid, title: "x".repeat(121) }),
+    ).rejects.toThrow(/title length out of bounds/);
+    await expect(
+      aliceCall("create_offer_or_need", {
+        ...valid,
+        location_lat: 91,
+        location_lng: 0,
+      }),
+    ).rejects.toThrow(/location coordinates out of bounds/);
   });
 });
 

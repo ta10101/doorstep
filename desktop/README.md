@@ -1,6 +1,6 @@
 # Covenant desktop (Unyt-style Kangaroo shell)
 
-This matches the pattern used by projects like **Unyt**: ship **Holochain + Lair + your UI** as one **Electron** app via **[holochain/kangaroo-electron](https://github.com/holochain/kangaroo-electron)** (`main-0.6` for Holochain **0.6**).
+This matches the pattern used by projects like **Unyt**: ship **Holochain + Lair + your UI** as one **Electron** app via **[holochain/kangaroo-electron](https://github.com/holochain/kangaroo-electron)** (`main-0.7` for Holochain **0.7**).
 
 Kangaroo loads your **`.webhapp`** from its `pouch/` folder, starts the embedded conductor, and **injects** `window.__HC_LAUNCHER_ENV__` (app port + **app auth token**) into the bundled UI. Ship a real UI zip inside the webhapp; the repo’s default pack uses a **stub** HTML shell unless you replace it.
 
@@ -8,7 +8,7 @@ Before shipping: set a unique **`appId`** in `kangaroo.config.covenant.ts` (reve
 
 ## 1. Build `workdir/covenant.webhapp` (canonical pilot artifact)
 
-This **`.webhapp`** is the **primary** file to ship to neighbors using Kangaroo (UI + hApp, Holochain **0.6** line). Browser-only pilots use the hosted UI + ticket instead — see root **README** and **`docs/PORTABLE_INSTALL.md`**.
+This **`.webhapp`** is the **primary** file to ship to neighbors using Kangaroo (UI + hApp, Holochain **0.7** line). Browser-only pilots use the hosted UI + ticket instead — see root **README** and **`docs/PORTABLE_INSTALL.md`**.
 
 From the **Covenant repo root**, with **`hc` on your PATH** (e.g. `nix develop`):
 
@@ -21,10 +21,10 @@ This runs: zomes → `covenant.happ` → **`npm run build -w ui`** → `covenant
 
 Replace **`ui/public/icon.png`** with a real **≥256×256** icon before releases (a cyan placeholder is generated once if missing).
 
-## 2. Clone Kangaroo (Electron) for 0.6
+## 2. Clone Kangaroo (Electron) for 0.7
 
 ```bash
-git clone --depth 1 -b main-0.6 https://github.com/holochain/kangaroo-electron.git covenant-kangaroo
+git clone --depth 1 -b main-0.7 https://github.com/holochain/kangaroo-electron.git covenant-kangaroo
 cd covenant-kangaroo
 yarn install
 yarn setup
@@ -49,9 +49,9 @@ Platform builds (from Kangaroo’s README): `yarn build:linux`, `yarn build:wind
 
 ## Network URLs
 
-Default **bootstrap / signal / relay / ICE** in Kangaroo are for **testing**. For a pilot network, configure **your own** infrastructure and set stable URLs **before** users join — changing them later can **partition** the network.
+Default **bootstrap / relay** in Kangaroo are for **testing**. For a pilot network, configure **your own** infrastructure and set stable URLs **before** users join — changing them later can **partition** the network.
 
 ## See also
 
-- [Kangaroo README (main-0.6)](https://github.com/holochain/kangaroo-electron/blob/main-0.6/README.md)
+- [Kangaroo README (main-0.7)](https://github.com/holochain/kangaroo-electron/blob/main-0.7/README.md)
 - Covenant root **README** → UI section for **browser-only** builds (`VITE_APP_*`).

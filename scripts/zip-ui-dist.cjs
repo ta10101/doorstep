@@ -1,6 +1,6 @@
 const fs = require("fs");
 const path = require("path");
-const archiver = require("archiver");
+const { ZipArchive } = require("archiver");
 
 const dist = path.join(__dirname, "..", "ui", "dist");
 const out = path.join(__dirname, "..", "workdir", "covenant_ui.zip");
@@ -13,7 +13,7 @@ if (!fs.existsSync(path.join(dist, "index.html"))) {
 fs.mkdirSync(path.dirname(out), { recursive: true });
 
 const output = fs.createWriteStream(out);
-const archive = archiver("zip", { zlib: { level: 9 } });
+const archive = new ZipArchive({ zlib: { level: 9 } });
 
 archive.on("error", (err) => {
   console.error(err);

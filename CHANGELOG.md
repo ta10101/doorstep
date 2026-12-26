@@ -4,6 +4,13 @@ All notable changes to this project are documented here. Coordinator-only zome u
 
 ## [Unreleased]
 
+### Holochain 0.7.3 (new DNA hash)
+
+- **Breaking:** the integrity zome is rebuilt on **`hdi` 0.8.3** / **`hdk` 0.7.3**, so the DNA hash changes. Peers on the 0.6 build are on a **separate network** and existing data does not carry over. Validation rules are unchanged.
+- **Tooling:** needs **`hc`** / **`holochain` 0.7.x**, Rust **1.96.1** (pinned in **`rust-toolchain.toml`**), and Node **22.12+** or **24+**.
+- **Tests:** Tryorama moved to **`@holochain-open-dev/tryorama` 0.21**; added a test that invalid entries are rejected.
+- **Packaging:** `dna.yaml`, `happ.yaml`, and `web-happ.yaml` are now committed, so a clean clone can build the app.
+
 ### Tooling
 
 - **`scripts/run-hc.cjs` + `scripts/hc-bin.cjs`:** resolve **`hc`** on Windows, WSL (incl. **`hc.exe`** on `/mnt/c/...`), or **`HC_BIN`** override; **`build:happ`** and **`hc-web-app-pack`** use it.

@@ -345,6 +345,11 @@ function abortPromise(signal: AbortSignal): Promise<never> {
   });
 }
 
+/** The app client's transport is only closable when it is a websocket (not Tauri IPC). */
+async function closeAppWebsocketTransport(ws: AppWebsocket): Promise<void> {
+  if (ws.client instanceof WsClient) await ws.client.close();
+}
+
 async function connectAppWebsocketWithAuthSettle(
   url: URL,
   token: number[],
@@ -558,7 +563,7 @@ export function HolochainProvider({ children }: { children: React.ReactNode }) {
     setAppWs(null);
     setAgentPubKey(null);
     try {
-      await prev.client.close();
+      await closeAppWebsocketTransport(prev);
     } catch {
       /* ignore */
     }
@@ -617,7 +622,7 @@ export function HolochainProvider({ children }: { children: React.ReactNode }) {
           "Connect",
         );
         if (gen !== doConnectGeneration) {
-          await client.client.close().catch(() => {});
+          await closeAppWebsocketTransport(client).catch(() => {});
           return;
         }
         setAppWs(client);

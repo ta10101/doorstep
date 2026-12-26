@@ -10,10 +10,10 @@ members = ["dnas/covenant/zomes/coordinator/*", "dnas/covenant/zomes/integrity/*
 resolver = "2"
 
 [workspace.dependencies]
-# Pin to the pair required by Holochain 0.6 — keep in sync with your `hc` binary (Holonix main-0.6).
-hdi = "=0.7.0"
-hdk = "=0.6.0"
-holochain_serialized_bytes = "=0.0.56"
+# Pin to the pair required by Holochain 0.7 — keep in sync with your `hc` binary (Holonix main-0.7).
+hdi = "=0.8.3"
+hdk = "=0.7.3"
+holochain_serialized_bytes = "=0.0.57"
 serde = "1"
 
 [workspace.dependencies.covenant_integrity]

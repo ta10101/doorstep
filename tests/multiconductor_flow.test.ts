@@ -14,7 +14,7 @@ import {
   runScenario,
   type NetworkConfig,
   type PlayerApp,
-} from "@holochain/tryorama";
+} from "@holochain-open-dev/tryorama";
 import { expect, test } from "vitest";
 
 const runMulti = process.env.COVENANT_TRYORAMA_MULTICONDUCTOR === "1";

@@ -14,7 +14,7 @@ const r = spawnSync(hc, args, {
 if (r.error) {
   if (r.error.code === "ENOENT") {
     console.error(
-      "Holochain CLI (hc) not found. Install hc for Holochain 0.6, or set HC_BIN to the full path to hc/hc.exe.",
+      "Holochain CLI (hc) not found. Install hc for Holochain 0.7, or set HC_BIN to the full path to hc/hc.exe.",
     );
     console.error("See docs/WSL_SETUP.md");
   } else {

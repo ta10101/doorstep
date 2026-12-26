@@ -6,15 +6,15 @@ This repository is intended to be safe to mirror into a fresh private GitHub rep
 
 ## Stack
 
-- Holochain 0.6 zomes under `dnas/covenant/`
+- Holochain 0.7 zomes under `dnas/covenant/`
 - Vite + TypeScript UI under `ui/`
 - Tryorama-based integration tests under `tests/`
 
 ## Prerequisites
 
-- Node.js 18+
+- Node.js 22.12+ or 24+
 - Rust with `wasm32-unknown-unknown`
-- Holochain `hc` and `holochain` binaries compatible with the 0.6 line
+- Holochain `hc` and `holochain` binaries compatible with the 0.7 line
 
 ## Local development
 

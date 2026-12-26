@@ -1,4 +1,4 @@
 [toolchain]
-# 1.85+ required for current transitive crates (e.g. blake2b_simd) using edition 2024 in their manifests.
-channel = "1.85.0"
+# Same version Holochain 0.7.3 builds with; its crates do not compile on 1.85.
+channel = "1.96.1"
 targets = ["wasm32-unknown-unknown"]

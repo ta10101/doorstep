@@ -1,0 +1,18 @@
+---
+manifest_version: "0"
+name: covenant
+
+integrity:
+  network_seed: ~
+  properties:
+    type: "Covenant"
+  zomes:
+    - name: covenant_integrity
+      path: ../../../target/wasm32-unknown-unknown/release/covenant_integrity.wasm
+
+coordinator:
+  zomes:
+    - name: covenant
+      path: ../../../target/wasm32-unknown-unknown/release/covenant.wasm
+      dependencies:
+        - name: covenant_integrity

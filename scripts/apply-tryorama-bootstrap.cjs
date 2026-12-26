@@ -19,7 +19,7 @@ const scenarioJs = path.join(
   __dirname,
   "..",
   "node_modules",
-  "@holochain",
+  "@holochain-open-dev",
   "tryorama",
   "lib",
   "scenario.js",
@@ -88,7 +88,7 @@ const patched = `    async ensureLocalServices() {
 
 if (!s.includes(vanilla)) {
   console.warn(
-    "[covenant] apply-tryorama-bootstrap: expected Tryorama ensureLocalServices block not found; skip (wrong @holochain/tryorama version?)",
+    "[covenant] apply-tryorama-bootstrap: expected Tryorama ensureLocalServices block not found; skip (wrong @holochain-open-dev/tryorama version?)",
   );
   process.exit(0);
 }

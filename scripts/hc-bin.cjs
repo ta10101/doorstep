@@ -6,6 +6,8 @@ const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
 
+const REQUIRED_HC_LINE = "0.7.";
+
 function isWSL() {
   try {
     return /microsoft/i.test(fs.readFileSync("/proc/version", "utf8"));
@@ -76,7 +78,7 @@ function windowsWhereHc() {
   return line || null;
 }
 
-function getHcExecutable() {
+function resolveHc() {
   const fromEnv = process.env.HC_BIN || process.env.COVENANT_HC;
   if (fromEnv && fs.existsSync(fromEnv)) return path.normalize(fromEnv);
 
@@ -100,6 +102,20 @@ function getHcExecutable() {
   }
 
   return "hc";
+}
+
+/** An hc from another Holochain line packs bundles the conductor cannot read, so stop early. */
+function getHcExecutable() {
+  const hc = resolveHc();
+  const r = spawnSync(hc, ["--version"], { encoding: "utf8", windowsHide: true });
+  const version = /\d+\.\d+\.\S+/.exec(r.stdout || "")?.[0];
+  if (version && !version.startsWith(REQUIRED_HC_LINE)) {
+    console.error(
+      `[covenant] ${hc} is version ${version}, but this project needs ${REQUIRED_HC_LINE}x. Install a matching hc, or set HC_BIN to its full path.`,
+    );
+    process.exit(1);
+  }
+  return hc;
 }
 
 module.exports = { getHcExecutable, isWSL };

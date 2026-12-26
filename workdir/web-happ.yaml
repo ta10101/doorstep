@@ -1,0 +1,7 @@
+---
+manifest_version: "0"
+name: covenant
+ui:
+  path: ./covenant_ui.zip
+happ:
+  path: ./covenant.happ

@@ -3,7 +3,7 @@
   Start a local Holochain sandbox with workdir/covenant.happ for browser UI dev.
 
   Prereq: holochain.exe (conductor) — NOT included with a minimal hc-only install.
-  Download holochain-x86_64-pc-windows-msvc.exe from the same Holochain 0.6.x
+  Download holochain-x86_64-pc-windows-msvc.exe from the same Holochain 0.7.x
   release as your hc, save as holochain.exe next to hc.exe, or set HC_HOLOCHAIN_PATH.
 
   Usage (repo root via npm is fine):
@@ -30,7 +30,7 @@ function Find-HcPath {
   if ($cmd) { return $cmd.Path }
   $p = Join-Path $env:LOCALAPPDATA "Holochain\bin\hc.exe"
   if (Test-Path $p) { return (Resolve-Path $p).Path }
-  throw "hc.exe not found. Install Holochain 0.6 CLI (hc) and add to PATH."
+  throw "hc.exe not found. Install Holochain 0.7 CLI (hc) and add to PATH."
 }
 
 function Find-HolochainPath([string] $hcPath) {
@@ -49,7 +49,7 @@ function Find-HolochainPath([string] $hcPath) {
 holochain.exe not found - hc alone cannot run the conductor.
 Your hc reports: $hcVer
 
-1. https://github.com/holochain/holochain/releases — pick the matching 0.6.x line
+1. https://github.com/holochain/holochain/releases — pick the matching 0.7.x line
 2. Download holochain-x86_64-pc-windows-msvc.exe -> save as holochain.exe
 3. Same folder as hc.exe:
    $dir

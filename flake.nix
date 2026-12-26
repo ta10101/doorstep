@@ -1,8 +1,8 @@
 {
-  description = "Covenant — Holochain 0.6 dev shell (hc + Rust wasm + Node)";
+  description = "Covenant — Holochain 0.7 dev shell (hc + Rust wasm + Node)";
 
   inputs = {
-    holonix.url = "github:holochain/holonix?ref=main-0.6";
+    holonix.url = "github:holochain/holonix?ref=main-0.7";
     nixpkgs.follows = "holonix/nixpkgs";
     flake-parts.follows = "holonix/flake-parts";
   };
@@ -32,7 +32,7 @@
 
           shellHook = ''
             export RUSTFLAGS='--cfg getrandom_backend="custom"'
-            echo "[covenant] Holonix 0.6 shell — hn-introspect && npm install && npm run build:zomes"
+            echo "[covenant] Holonix 0.7 shell — hn-introspect && npm install && npm run build:zomes"
           '';
         };
       };

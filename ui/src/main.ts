@@ -932,6 +932,11 @@ function isLikelyRecoverableSocketError(e: unknown): boolean {
  * Over slow WSS / busy conductors the socket can drop before `app_info` (request id 0) — `1005`.
  * This mirrors connect but waits `authSettleMs` after authenticate before `app_info`.
  */
+/** The app client's transport is only closable when it is a websocket (not Tauri IPC). */
+async function closeAppWebsocketTransport(ws: AppWebsocket): Promise<void> {
+  if (ws.client instanceof WsClient) await ws.client.close();
+}
+
 async function connectAppWebsocketWithAuthSettle(
   url: URL,
   token: number[],
@@ -1969,7 +1974,7 @@ async function closeExistingAppWebsocket(): Promise<void> {
   useLiveBoard = false;
   setConnectedUi(false);
   try {
-    await prev.client.close();
+    await closeAppWebsocketTransport(prev);
   } catch {
     /* ignore */
   }
@@ -1995,7 +2000,7 @@ async function connectCore(
       connectSignal,
     );
     if (gen !== doConnectGeneration) {
-      void newClient.client.close().catch(() => {});
+      void closeAppWebsocketTransport(newClient).catch(() => {});
       return;
     }
     appClient = newClient;

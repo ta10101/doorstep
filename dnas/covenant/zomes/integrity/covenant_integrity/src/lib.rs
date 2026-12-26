@@ -529,27 +529,21 @@ fn validate(op: Op) -> ExternResult<ValidateCallbackResult> {
     };
 
     match flat {
-        FlatOp::StoreEntry(OpEntry::CreateEntry { app_entry, .. }) => validate_create(app_entry),
-        FlatOp::StoreEntry(OpEntry::UpdateEntry {
-            app_entry,
-            original_action_hash,
-            ..
-        }) => match app_entry {
+        FlatOp::CreateEntry(OpEntry::CreateEntry { app_entry, .. }) => validate_create(app_entry),
+        FlatOp::CreateEntry(OpEntry::UpdateEntry { app_entry, action }) => match app_entry {
             EntryTypes::OfferOrNeed(new_o) => {
-                validate_offer_update(new_o, original_action_hash)
+                validate_offer_update(new_o, action.data.original_action_address)
             }
             EntryTypes::CategoryPreset(new_c) => {
-                validate_category_update(new_c, original_action_hash)
+                validate_category_update(new_c, action.data.original_action_address)
             }
             _ => Ok(ValidateCallbackResult::Invalid(
                 "only OfferOrNeed and CategoryPreset are updatable".into(),
             )),
         },
-        FlatOp::RegisterCreateLink {
-            link_type,
-            ref tag,
-            ..
-        } => validate_new_link(link_type, tag),
+        FlatOp::Link(OpLink::CreateLink { link_type, action }) => {
+            validate_new_link(link_type, &action.data.tag)
+        }
         _ => Ok(ValidateCallbackResult::Valid),
     }
 }
