@@ -4,6 +4,19 @@ All notable changes to this project are documented here. Coordinator-only zome u
 
 ## [Unreleased]
 
+### Security — integrity zome change: new DNA hash, new empty network
+
+Existing posts and neighborhoods do not carry over. Everyone in a pilot must install the new build together.
+
+- Only the author of a link or entry can delete it.
+- Only the poster can update an offer, and only to cancel it. All other fields, including `contact_hint` and `tags`, are locked.
+- Links must match their base, target type and author, so a bad link can no longer break the board or hijack a join code.
+- Accepted / in progress / fulfilled are derived from the participants' own records (new `ProgressMark` entry). `FulfillmentNote`, `Attestation` and `ThreadReply` cite the record that proves the author's role.
+- One attestation and one report per agent per offer. Only the poster and acceptor can attest.
+- The same rules run for every op type, and entries that cannot be decoded are rejected.
+- `OfferSummary` gains `acceptor`; the board only shows progress, complete and thanks buttons to the people involved.
+- **`tests/hostile_peer.test.ts`** with the test-only **`tests/hostile`** zome (never bundled in the released app).
+
 ### Holochain 0.7.3 (new DNA hash)
 
 - **Breaking:** the integrity zome is rebuilt on **`hdi` 0.8.3** / **`hdk` 0.7.3**, so the DNA hash changes. Peers on the 0.6 build are on a **separate network** and existing data does not carry over. Validation rules are unchanged.

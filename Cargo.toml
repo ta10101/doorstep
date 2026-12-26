@@ -6,7 +6,7 @@ opt-level = "z"
 lto = true
 
 [workspace]
-members = ["dnas/covenant/zomes/coordinator/*", "dnas/covenant/zomes/integrity/*"]
+members = ["dnas/covenant/zomes/coordinator/*", "dnas/covenant/zomes/integrity/*", "tests/hostile/zome"]
 resolver = "2"
 
 [workspace.dependencies]

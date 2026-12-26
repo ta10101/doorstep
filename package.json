@@ -19,8 +19,9 @@
   "scripts": {
     "build:zomes": "cross-env \"RUSTFLAGS=--cfg getrandom_backend=\\\"custom\\\"\" node scripts/cargo-run.cjs build --release --target wasm32-unknown-unknown --workspace",
     "build:happ": "npm run build:zomes && node scripts/run-hc.cjs app pack workdir --recursive",
+    "build:hostile-happ": "node scripts/run-hc.cjs app pack tests/hostile/workdir --recursive",
     "build:webhapp": "node scripts/ensure-ui-icon.cjs && npm run build -w ui && node scripts/zip-ui-dist.cjs && npm run build:happ && node scripts/hc-web-app-pack.cjs",
-    "test": "npm run build:happ && npm exec -w ui -- tsc --noEmit && npm exec -w tests -- tsc --noEmit && npm run test:tryorama",
+    "test": "npm run build:happ && npm run build:hostile-happ && npm exec -w ui -- tsc --noEmit && npm exec -w tests -- tsc --noEmit && npm run test:tryorama",
     "test:quick": "npm run build:happ && npm exec -w ui -- tsc --noEmit && npm exec -w tests -- tsc --noEmit && npm exec -w tests -- vitest run vitest-smoke.test.ts",
     "test:tryorama": "npm t -w tests",
     "test:multiconductor": "npm run build:happ && cross-env COVENANT_TRYORAMA_MULTICONDUCTOR=1 npm exec -w tests -- vitest run multiconductor_flow.test.ts",
@@ -32,6 +33,7 @@
     "dev:conductor": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-local-conductor.ps1",
     "dev:check-backend": "node scripts/check-dev-backend.mjs",
     "list-app-interfaces": "node scripts/list-app-interfaces.cjs",
+    "edge:auth": "npm start --prefix edge/doorstep-auth-service",
     "edge:bundle": "npm run build -w ui && npm run build:happ && node scripts/prepare-edge-bundle.cjs",
     "edge:site": "npm run build:webhapp && node scripts/prepare-edge-bundle.cjs",
     "dev:ui": "npm run dev -w ui",

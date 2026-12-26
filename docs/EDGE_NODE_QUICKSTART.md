@@ -88,6 +88,24 @@ npm run edge:bundle
 
 This writes `workdir/edge-bundle/`.
 
+If you want stable browser sign-in after conductor restarts, run the optional bootstrap service in `edge/doorstep-auth-service/` and build the UI with `VITE_EDGE_AUTH_URL=https://your-host.example/doorstep-auth`. That service mints a fresh app token and zome signing bundle on demand instead of baking them into static assets.
+
+Minimal bootstrap env on the VPS:
+
+```env
+DOORSTEP_AUTH_HOST=127.0.0.1
+DOORSTEP_AUTH_PORT=8787
+DOORSTEP_AUTH_SECRET=replace-with-random-secret
+DOORSTEP_AUTH_DATA=/opt/apps/doorstep-auth/data/store.json
+DOORSTEP_AUTH_PUBLIC_URL=https://your-host.example/doorstep-auth
+DOORSTEP_PUBLIC_UI_ORIGIN=https://your-host.example
+DOORSTEP_AUTH_CORS_ORIGIN=https://your-host.example
+DOORSTEP_PUBLIC_APP_WS_URL=wss://your-host.example/ws
+COVENANT_ADMIN_WS_URL=ws://127.0.0.1:4444
+DOORSTEP_ALLOWED_ORIGINS=https://your-host.example,https://www.your-host.example
+DOORSTEP_APP_INTERFACE_PORT=43134
+```
+
 ## 5. Serve the static site
 
 Copy `workdir/edge-bundle/` to your web root, for example:
@@ -120,12 +138,27 @@ location /ws {
 }
 ```
 
+If you enable the bootstrap service, add a same-origin proxy for it too:
+
+```nginx
+location ^~ /doorstep-auth/ {
+    rewrite ^/doorstep-auth/(.*)$ /$1 break;
+    proxy_pass http://host.docker.internal:8787;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
 ## 7. Verify
 
 Check these before inviting users:
 
 - `https://your-host.example/` loads
 - `wss://your-host.example/ws` upgrades successfully
+- `https://your-host.example/doorstep-auth/healthz` returns JSON
 - the browser can connect with the minted token
 - posts and replies appear on the live board
 

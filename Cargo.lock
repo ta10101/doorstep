@@ -129,6 +129,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "covenant_hostile"
+version = "0.0.0"
+dependencies = [
+ "covenant_integrity",
+ "hdk",
+ "holochain_serialized_bytes",
+ "serde",
+]
+
+[[package]]
 name = "covenant_integrity"
 version = "1.0.0"
 dependencies = [

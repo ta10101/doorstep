@@ -1,42 +1,37 @@
 use covenant_integrity::*;
 use hdk::prelude::*;
-use std::collections::HashMap;
-use std::convert::TryFrom;
+use std::collections::{HashMap, HashSet};
 
-fn offer_from_record_entry(entry: &RecordEntry) -> ExternResult<Option<OfferOrNeed>> {
-    let e: &Entry = match entry {
-        RecordEntry::Present(ent) => ent,
-        _ => return Ok(None),
+/// Decode a record by its declared entry type. `None` for anything that is not one of our
+/// entries, so one unexpected record can never abort a whole listing.
+fn decode_record(record: &Record) -> Option<EntryTypes> {
+    let RecordEntry::Present(entry) = record.entry() else {
+        return None;
     };
-    match EntryTypes::try_from((UnitEntryTypes::OfferOrNeed, e)) {
-        Ok(EntryTypes::OfferOrNeed(o)) => Ok(Some(o)),
-        Ok(_) => Ok(None),
-        Err(err) => Err(err.into()),
+    let Some(EntryType::App(def)) = record.action().entry_type() else {
+        return None;
+    };
+    EntryTypes::deserialize_from_type(def.zome_index, def.entry_index, entry)
+        .ok()
+        .flatten()
+}
+
+fn neighborhood_from_record(record: &Record) -> Option<Neighborhood> {
+    match decode_record(record) {
+        Some(EntryTypes::Neighborhood(n)) => Some(n),
+        _ => None,
     }
 }
 
-fn neighborhood_from_record_entry(entry: &RecordEntry) -> ExternResult<Option<Neighborhood>> {
-    let e: &Entry = match entry {
-        RecordEntry::Present(ent) => ent,
-        _ => return Ok(None),
-    };
-    match EntryTypes::try_from((UnitEntryTypes::Neighborhood, e)) {
-        Ok(EntryTypes::Neighborhood(n)) => Ok(Some(n)),
-        Ok(_) => Ok(None),
-        Err(err) => Err(err.into()),
+fn category_from_record(record: &Record) -> Option<CategoryPreset> {
+    match decode_record(record) {
+        Some(EntryTypes::CategoryPreset(c)) => Some(c),
+        _ => None,
     }
 }
 
-fn category_from_record_entry(entry: &RecordEntry) -> ExternResult<Option<CategoryPreset>> {
-    let e: &Entry = match entry {
-        RecordEntry::Present(ent) => ent,
-        _ => return Ok(None),
-    };
-    match EntryTypes::try_from((UnitEntryTypes::CategoryPreset, e)) {
-        Ok(EntryTypes::CategoryPreset(c)) => Ok(Some(c)),
-        Ok(_) => Ok(None),
-        Err(err) => Err(err.into()),
-    }
+fn guest_error(message: &str) -> WasmError {
+    wasm_error!(WasmErrorInner::Guest(message.into()))
 }
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -78,6 +73,9 @@ pub struct OfferSummary {
     pub offer: OfferOrNeed,
     /// Agent who created the root offer (for UI: hide “accept” on own posts).
     pub author: AgentPubKey,
+    /// The neighbor who picked this up, once accepted.
+    #[serde(default)]
+    pub acceptor: Option<AgentPubKey>,
     pub attestation_count: usize,
     #[serde(default)]
     pub response_count: usize,
@@ -250,22 +248,19 @@ pub struct CoordinatorStats {
 }
 
 fn offers_path() -> ExternResult<TypedPath> {
-    Path::from("covenant.offers").typed(LinkTypes::PathParent)
+    Path::from(OFFERS_PATH).typed(LinkTypes::PathParent)
 }
 
 fn neighborhoods_path() -> ExternResult<TypedPath> {
-    Path::from("covenant.neighborhoods").typed(LinkTypes::PathParent)
+    Path::from(NEIGHBORHOODS_PATH).typed(LinkTypes::PathParent)
 }
 
 fn neighborhood_join_code_path(join_code: &str) -> ExternResult<TypedPath> {
-    Path::from(format!("covenant.neighborhood.join.{}", join_code.to_lowercase()))
-        .typed(LinkTypes::PathParent)
+    join_code_path(join_code).typed(LinkTypes::PathParent)
 }
 
-fn agent_link_tag() -> ExternResult<LinkTag> {
-    let pk = agent_info()?.agent_initial_pubkey;
-    let raw: &[u8] = pk.as_ref();
-    Ok(LinkTag::new(&raw[..16]))
+fn my_link_tag() -> ExternResult<LinkTag> {
+    Ok(agent_link_tag(&agent_info()?.agent_initial_pubkey))
 }
 
 fn now_secs() -> ExternResult<i64> {
@@ -311,55 +306,154 @@ fn normalize_join_code(raw: &str) -> String {
         .collect()
 }
 
-/// Rank for disambiguating parallel updates at the same parent (see HDK `get_details`).
-fn offer_status_rank(status: u8) -> u8 {
-    match status {
-        STATUS_OPEN => 0,
-        STATUS_COMMITTED => 1,
-        STATUS_IN_PROGRESS => 2,
-        STATUS_FULFILLED => 3,
-        STATUS_CANCELLED => 3,
-        _ => 0,
+/// An accepted offer's acceptance record.
+#[derive(Clone)]
+struct AcceptedBy {
+    hash: ActionHash,
+    agent: AgentPubKey,
+    created_ts: i64,
+}
+
+struct Fulfilled {
+    hash: ActionHash,
+    author: AgentPubKey,
+    note: FulfillmentNote,
+}
+
+/// An offer plus everything other neighbors have recorded about it.
+///
+/// `offer.status` is derived here. The poster's own entry only ever says Open or Cancelled.
+struct OfferState {
+    root: Record,
+    offer: OfferOrNeed,
+    author: AgentPubKey,
+    acceptance: Option<AcceptedBy>,
+    fulfillment: Option<Fulfilled>,
+}
+
+impl OfferState {
+    fn is_participant(&self, agent: &AgentPubKey) -> bool {
+        &self.author == agent || self.acceptance.as_ref().is_some_and(|a| &a.agent == agent)
+    }
+
+    fn accepted(&self) -> ExternResult<&AcceptedBy> {
+        self.acceptance
+            .as_ref()
+            .ok_or_else(|| guest_error("no acceptance"))
     }
 }
 
-/// Resolve the latest `OfferOrNeed` record for APIs keyed by the **create** action hash.
-///
-/// `get(create)` only returns the create; each `update_entry` references the previous action, forming a
-/// chain. `get_details(ah).updates` lists only **direct** child updates, so we walk to a leaf.
-fn get_latest_offer_record(root: ActionHash) -> ExternResult<Record> {
-    let mut current_ah = root;
-    loop {
-        let Some(Details::Record(rd)) = get_details(current_ah.clone(), GetOptions::network())? else {
-            return Err(wasm_error!(WasmErrorInner::Guest("offer not found".into())));
-        };
-        if rd.updates.is_empty() {
-            return Ok(rd.record);
+/// Records linked from `base`, oldest first with the hash as tie-break, so every peer that holds
+/// the same data sees the same order.
+fn linked_records(base: ActionHash, link_type: LinkTypes) -> ExternResult<Vec<Record>> {
+    let links = get_links(LinkQuery::try_new(base, link_type)?, GetStrategy::default())?;
+    let hashes: HashSet<ActionHash> = links
+        .into_iter()
+        .filter_map(|l| l.target.into_action_hash())
+        .collect();
+    let mut records = Vec::new();
+    for hash in hashes {
+        if let Some(record) = get(hash, GetOptions::network())? {
+            records.push(record);
         }
-        let mut pick: Option<(u8, i64, ActionHash)> = None;
-        for sa in rd.updates.iter() {
-            let ah = ActionHash::from(sa.as_hash().clone());
-            let Some(rec) = get(ah.clone(), GetOptions::network())? else {
-                continue;
-            };
-            let Some(o) = offer_from_record_entry(rec.entry())? else {
-                continue;
-            };
-            let rank = offer_status_rank(o.status);
-            let ts = o.created_ts;
-            let better = match &pick {
-                None => true,
-                Some((r0, t0, _)) => rank > *r0 || (rank == *r0 && ts >= *t0),
-            };
-            if better {
-                pick = Some((rank, ts, ah));
-            }
-        }
-        let Some((_, _, next_ah)) = pick else {
-            return Ok(rd.record);
-        };
-        current_ah = next_ah;
     }
+    records.sort_by(|a, b| {
+        (a.action().timestamp(), a.action_address()).cmp(&(b.action().timestamp(), b.action_address()))
+    });
+    Ok(records)
+}
+
+/// The offer's own record and whether the poster cancelled it.
+fn get_offer_root(root: ActionHash) -> ExternResult<(Record, OfferOrNeed, bool)> {
+    let Some(Details::Record(details)) = get_details(root, GetOptions::network())? else {
+        return Err(guest_error("offer not found"));
+    };
+    if !details.deletes.is_empty() {
+        return Err(guest_error("offer was deleted"));
+    }
+    let Some(EntryTypes::OfferOrNeed(offer)) = decode_record(&details.record) else {
+        return Err(guest_error("not an offer"));
+    };
+    // The only valid update is the poster cancelling.
+    let author = details.record.action().author();
+    let cancelled = details.updates.iter().any(|u| u.action().author() == author);
+    Ok((details.record, offer, cancelled))
+}
+
+fn get_offer_state(root_hash: ActionHash) -> ExternResult<OfferState> {
+    let (root, mut offer, cancelled) = get_offer_root(root_hash.clone())?;
+    let author = root.action().author().clone();
+
+    let acceptances: Vec<AcceptedBy> = linked_records(root_hash.clone(), LinkTypes::OfferToAcceptance)?
+        .iter()
+        .filter_map(|record| match decode_record(record) {
+            Some(EntryTypes::Acceptance(a)) => Some(AcceptedBy {
+                hash: record.action_address().clone(),
+                agent: record.action().author().clone(),
+                created_ts: a.created_ts,
+            }),
+            _ => None,
+        })
+        .collect();
+    let fulfillments: Vec<Fulfilled> = if acceptances.is_empty() {
+        vec![]
+    } else {
+        linked_records(root_hash.clone(), LinkTypes::OfferToFulfillment)?
+            .iter()
+            .filter_map(|record| match decode_record(record) {
+                Some(EntryTypes::FulfillmentNote(note)) => Some(Fulfilled {
+                    hash: record.action_address().clone(),
+                    author: record.action().author().clone(),
+                    note,
+                }),
+                _ => None,
+            })
+            .collect()
+    };
+
+    // Two neighbors can accept while out of touch with each other. Every peer settles on the same
+    // one: the acceptance the poster signed off on if there is one, otherwise the earliest.
+    let acceptance = fulfillments
+        .iter()
+        .find(|f| f.author == author)
+        .and_then(|f| acceptances.iter().find(|a| a.hash == f.note.acceptance_hash))
+        .or_else(|| acceptances.first())
+        .cloned();
+    let fulfillment = acceptance.as_ref().and_then(|a| {
+        fulfillments
+            .into_iter()
+            .find(|f| f.note.acceptance_hash == a.hash)
+    });
+
+    offer.status = if cancelled {
+        STATUS_CANCELLED
+    } else if fulfillment.is_some() {
+        STATUS_FULFILLED
+    } else if let Some(accepted) = &acceptance {
+        let started = linked_records(root_hash, LinkTypes::OfferToProgress)?
+            .iter()
+            .any(|record| {
+                matches!(
+                    decode_record(record),
+                    Some(EntryTypes::ProgressMark(p)) if p.acceptance_hash == accepted.hash
+                )
+            });
+        if started {
+            STATUS_IN_PROGRESS
+        } else {
+            STATUS_COMMITTED
+        }
+    } else {
+        STATUS_OPEN
+    };
+
+    Ok(OfferState {
+        root,
+        offer,
+        author,
+        acceptance,
+        fulfillment,
+    })
 }
 
 fn get_latest_category_record(root: ActionHash) -> ExternResult<Record> {
@@ -377,7 +471,7 @@ fn get_latest_category_record(root: ActionHash) -> ExternResult<Record> {
             let Some(rec) = get(ah.clone(), GetOptions::network())? else {
                 continue;
             };
-            if category_from_record_entry(rec.entry())?.is_none() {
+            if category_from_record(&rec).is_none() {
                 continue;
             }
             let ts = rec.action().timestamp();
@@ -401,37 +495,11 @@ fn neighborhood_member_count(neighborhood_root_hash: ActionHash) -> ExternResult
     Ok(get_links(q, GetStrategy::default())?.len())
 }
 
-fn offer_response_count(offer_root_hash: ActionHash) -> ExternResult<usize> {
-    let acceptance = acceptance_link_count(offer_root_hash.clone())?;
-    let replies = get_links(
-        LinkQuery::try_new(offer_root_hash, LinkTypes::OfferToThreadReply)?,
-        GetStrategy::default(),
-    )?
-    .len();
-    Ok(acceptance + replies)
-}
-
 fn gather_help_interest_authors(offer_root_hash: ActionHash) -> ExternResult<Vec<AgentPubKey>> {
-    let q = LinkQuery::try_new(offer_root_hash, LinkTypes::OfferToHelpInterest)?;
-    let links = get_links(q, GetStrategy::default())?;
     let mut authors = Vec::new();
-    for l in links {
-        let Some(ah) = l.target.into_action_hash() else {
-            continue;
-        };
-        let Some(rec) = get(ah, GetOptions::network())? else {
-            continue;
-        };
-        let entry = match rec.entry() {
-            RecordEntry::Present(e) => e,
-            _ => continue,
-        };
-        let _interest = match EntryTypes::try_from((UnitEntryTypes::HelpInterest, entry)) {
-            Ok(EntryTypes::HelpInterest(i)) => i,
-            _ => continue,
-        };
-        let author = rec.action().author().clone();
-        if !authors.iter().any(|existing| existing == &author) {
+    for record in linked_records(offer_root_hash, LinkTypes::OfferToHelpInterest)? {
+        let author = record.action().author().clone();
+        if !authors.contains(&author) {
             authors.push(author);
         }
     }
@@ -485,7 +553,7 @@ fn gather_category_presets(
             Ok(r) => r,
             Err(_) => continue,
         };
-        let Some(category) = category_from_record_entry(rec.entry())? else {
+        let Some(category) = category_from_record(&rec) else {
             continue;
         };
         out.push(CategoryPresetSummary {
@@ -518,14 +586,13 @@ fn upsert_membership(neighborhood_root_hash: ActionHash, role: &str) -> ExternRe
     Ok(ah)
 }
 
-fn offer_reputation_stats(offer_root_hash: ActionHash) -> ExternResult<(usize, Option<f64>, usize, usize)> {
-    let atts = gather_attestation_summaries(offer_root_hash)?;
+fn offer_reputation_stats(atts: &[AttestationSummary]) -> (usize, Option<f64>, usize, usize) {
     let total = atts.len();
     let mut star_sum = 0u64;
     let mut star_count = 0usize;
     let mut helpful_count = 0usize;
     let mut showed_up_count = 0usize;
-    for a in &atts {
+    for a in atts {
         if a.stars > 0 {
             star_sum += a.stars as u64;
             star_count += 1;
@@ -542,32 +609,30 @@ fn offer_reputation_stats(offer_root_hash: ActionHash) -> ExternResult<(usize, O
     } else {
         None
     };
-    Ok((total, average_stars, helpful_count, showed_up_count))
+    (total, average_stars, helpful_count, showed_up_count)
 }
 
-fn acceptance_link_count(offer_root: ActionHash) -> ExternResult<usize> {
-    let q = LinkQuery::try_new(offer_root, LinkTypes::OfferToAcceptance)?;
-    Ok(get_links(q, GetStrategy::default())?.len())
-}
-
-fn offer_author_agent(root: ActionHash) -> ExternResult<AgentPubKey> {
-    let record = must_get_valid_record(root.clone())?;
-    Ok(record.action().author().clone())
-}
-
-fn acceptance_agent(offer_root: ActionHash) -> ExternResult<AgentPubKey> {
-    let q = LinkQuery::try_new(offer_root.clone(), LinkTypes::OfferToAcceptance)?;
-    let links = get_links(q, GetStrategy::default())?;
-    let first = links
-        .first()
-        .ok_or(wasm_error!(WasmErrorInner::Guest("no acceptance".into())))?;
-    let ah = first
-        .target
-        .clone()
-        .into_action_hash()
-        .ok_or(wasm_error!(WasmErrorInner::Guest("bad link target".into())))?;
-    let rec = must_get_valid_record(ah)?;
-    Ok(rec.action().author().clone())
+fn summarize_offer(state: OfferState) -> ExternResult<OfferSummary> {
+    let root_action_hash = state.root.action_address().clone();
+    let atts = gather_attestation_summaries(&state)?;
+    let (attestation_count, average_stars, helpful_count, showed_up_count) =
+        offer_reputation_stats(&atts);
+    let response_count =
+        usize::from(state.acceptance.is_some()) + gather_thread_replies(&state)?.len();
+    let help_interest = help_interest_summary(root_action_hash.clone())?;
+    Ok(OfferSummary {
+        root_action_hash,
+        offer: state.offer,
+        author: state.author,
+        acceptor: state.acceptance.map(|a| a.agent),
+        attestation_count,
+        response_count,
+        help_interest_count: help_interest.count,
+        my_help_interest: help_interest.mine,
+        average_stars,
+        helpful_count,
+        showed_up_count,
+    })
 }
 
 /// Bucket index 0 = oldest week in the 12-week window, 11 = current week.
@@ -584,51 +649,31 @@ fn attestation_week_bucket_12(now: i64, created_ts: i64) -> Option<usize> {
     Some(11 - bi)
 }
 
-fn fetch_acceptance_summary(offer_root_hash: ActionHash) -> ExternResult<Option<AcceptanceSummary>> {
-    let q = LinkQuery::try_new(offer_root_hash, LinkTypes::OfferToAcceptance)?;
-    let links = get_links(q, GetStrategy::default())?;
-    let Some(first) = links.first() else {
-        return Ok(None);
-    };
-    let Some(ah) = first.target.clone().into_action_hash() else {
-        return Ok(None);
-    };
-    let Some(rec) = get(ah, GetOptions::network())? else {
-        return Ok(None);
-    };
-    let entry = match rec.entry() {
-        RecordEntry::Present(e) => e,
-        _ => return Ok(None),
-    };
-    let acc = match EntryTypes::try_from((UnitEntryTypes::Acceptance, entry)) {
-        Ok(EntryTypes::Acceptance(a)) => a,
-        _ => return Ok(None),
-    };
-    Ok(Some(AcceptanceSummary {
-        created_ts: acc.created_ts,
-        acceptor: rec.action().author().clone(),
-    }))
+fn acceptance_summary(state: &OfferState) -> Option<AcceptanceSummary> {
+    state.acceptance.as_ref().map(|a| AcceptanceSummary {
+        created_ts: a.created_ts,
+        acceptor: a.agent.clone(),
+    })
 }
 
-fn gather_attestation_summaries(offer_root_hash: ActionHash) -> ExternResult<Vec<AttestationSummary>> {
-    let q = LinkQuery::try_new(offer_root_hash, LinkTypes::OfferToAttestation)?;
-    let links = get_links(q, GetStrategy::default())?;
+/// Attestations by the poster and the settled acceptor, at most one each.
+fn gather_attestation_summaries(state: &OfferState) -> ExternResult<Vec<AttestationSummary>> {
+    if state.acceptance.is_none() {
+        return Ok(vec![]);
+    }
+    let mut seen = HashSet::new();
     let mut out = Vec::new();
-    for l in links {
-        let Some(ah) = l.target.into_action_hash() else {
+    for record in linked_records(state.root.action_address().clone(), LinkTypes::OfferToAttestation)? {
+        let author = record.action().author().clone();
+        if !state.is_participant(&author) {
+            continue;
+        }
+        let Some(EntryTypes::Attestation(att)) = decode_record(&record) else {
             continue;
         };
-        let Some(rec) = get(ah, GetOptions::network())? else {
+        if !seen.insert(author.clone()) {
             continue;
-        };
-        let entry = match rec.entry() {
-            RecordEntry::Present(e) => e,
-            _ => continue,
-        };
-        let att = match EntryTypes::try_from((UnitEntryTypes::Attestation, entry)) {
-            Ok(EntryTypes::Attestation(a)) => a,
-            _ => continue,
-        };
+        }
         out.push(AttestationSummary {
             kind: att.kind,
             note: att.note,
@@ -636,40 +681,44 @@ fn gather_attestation_summaries(offer_root_hash: ActionHash) -> ExternResult<Vec
             helpful: att.helpful,
             showed_up: att.showed_up,
             created_ts: att.created_ts,
-            author: rec.action().author().clone(),
+            author,
         });
     }
     out.sort_by_key(|a| a.created_ts);
     Ok(out)
 }
 
-fn assert_can_post_thread_reply(offer_root: ActionHash) -> ExternResult<()> {
+fn gather_thread_replies(state: &OfferState) -> ExternResult<Vec<ThreadReplySummary>> {
+    let mut out: Vec<ThreadReplySummary> =
+        linked_records(state.root.action_address().clone(), LinkTypes::OfferToThreadReply)?
+            .iter()
+            .filter(|record| state.is_participant(record.action().author()))
+            .filter_map(|record| match decode_record(record) {
+                Some(EntryTypes::ThreadReply(t)) => Some(ThreadReplySummary {
+                    body: t.body,
+                    created_ts: t.created_ts,
+                    author: record.action().author().clone(),
+                }),
+                _ => None,
+            })
+            .collect();
+    out.sort_by_key(|r| r.created_ts);
+    Ok(out)
+}
+
+/// The acceptance to cite in a reply: `None` for the poster.
+fn thread_reply_acceptance(state: &OfferState) -> ExternResult<Option<ActionHash>> {
     let me = agent_info()?.agent_initial_pubkey;
-    let author = offer_author_agent(offer_root.clone())?;
-    let record = get_latest_offer_record(offer_root.clone())?;
-    let offer = offer_from_record_entry(record.entry())?
-        .ok_or(wasm_error!(WasmErrorInner::Guest("not an offer".into())))?;
-    if offer.status == STATUS_CANCELLED {
-        return Err(wasm_error!(WasmErrorInner::Guest(
-            "thread closed on cancelled offer".into(),
-        )));
+    if state.offer.status == STATUS_CANCELLED {
+        return Err(guest_error("thread closed on cancelled offer"));
     }
-    if offer.status == STATUS_OPEN {
-        return if author == me {
-            Ok(())
-        } else {
-            Err(wasm_error!(WasmErrorInner::Guest(
-                "only the poster can reply before someone accepts".into(),
-            )))
-        };
+    if state.author == me {
+        return Ok(None);
     }
-    let acceptor = acceptance_agent(offer_root.clone())?;
-    if author == me || acceptor == me {
-        Ok(())
-    } else {
-        Err(wasm_error!(WasmErrorInner::Guest(
-            "only poster or acceptor can reply on this thread".into(),
-        )))
+    match &state.acceptance {
+        None => Err(guest_error("only the poster can reply before someone accepts")),
+        Some(a) if a.agent == me => Ok(Some(a.hash.clone())),
+        Some(_) => Err(guest_error("only poster or acceptor can reply on this thread")),
     }
 }
 
@@ -754,7 +803,7 @@ fn list_neighborhoods(_: ()) -> ExternResult<Vec<NeighborhoodSummary>> {
         let Some(rec) = get(ah.clone(), GetOptions::network())? else {
             continue;
         };
-        let Some(neighborhood) = neighborhood_from_record_entry(rec.entry())? else {
+        let Some(neighborhood) = neighborhood_from_record(&rec) else {
             continue;
         };
         out.push(NeighborhoodSummary {
@@ -833,8 +882,8 @@ fn create_category_preset(input: CategoryPresetInput) -> ExternResult<ActionHash
 #[hdk_extern]
 fn update_category_preset(input: CategoryPresetUpdateInput) -> ExternResult<ActionHash> {
     let record = get_latest_category_record(input.category_root_hash.clone())?;
-    let category = category_from_record_entry(record.entry())?
-        .ok_or(wasm_error!(WasmErrorInner::Guest("category not found".into())))?;
+    let category =
+        category_from_record(&record).ok_or_else(|| guest_error("category not found"))?;
     assert_neighborhood_organizer(category.neighborhood_root_hash.clone())?;
     let next = CategoryPreset {
         neighborhood_root_hash: category.neighborhood_root_hash,
@@ -889,51 +938,34 @@ fn gather_offer_summaries(
     let base = path.path_entry_hash()?;
     let q = LinkQuery::try_new(base, LinkTypes::AnchorToOffer)?;
     let links = get_links(q, GetStrategy::default())?;
+    let roots: HashSet<ActionHash> = links
+        .into_iter()
+        .filter_map(|l| l.target.into_action_hash())
+        .collect();
     let mut out = Vec::new();
-    for l in links {
-        let Some(ah) = l.target.clone().into_action_hash() else {
+    for root in roots {
+        let Ok(state) = get_offer_state(root) else {
             continue;
         };
-        let rec = match get_latest_offer_record(ah.clone()) {
-            Ok(r) => r,
-            Err(_) => continue,
-        };
-        if let Some(o) = offer_from_record_entry(rec.entry())? {
-            if only_open && o.status != STATUS_OPEN {
-                continue;
-            }
-            if let Some(ref r) = region_filter {
-                if &o.region_code != r {
-                    continue;
-                }
-            }
-            if let Some(ref n) = neighborhood_root_hash {
-                if o.neighborhood_root_hash.as_ref() != Some(n) {
-                    continue;
-                }
-            }
-            let author = must_get_valid_record(ah.clone())?
-                .action()
-                .author()
-                .clone();
-            let (attestation_count, average_stars, helpful_count, showed_up_count) =
-                offer_reputation_stats(ah.clone())?;
-            let response_count = offer_response_count(ah.clone())?;
-            let help_interest = help_interest_summary(ah.clone())?;
-            out.push(OfferSummary {
-                root_action_hash: ah,
-                offer: o,
-                author,
-                attestation_count,
-                response_count,
-                help_interest_count: help_interest.count,
-                my_help_interest: help_interest.mine,
-                average_stars,
-                helpful_count,
-                showed_up_count,
-            });
+        if only_open && state.offer.status != STATUS_OPEN {
+            continue;
         }
+        if region_filter
+            .as_ref()
+            .is_some_and(|r| r != &state.offer.region_code)
+        {
+            continue;
+        }
+        if neighborhood_root_hash.is_some()
+            && state.offer.neighborhood_root_hash != neighborhood_root_hash
+        {
+            continue;
+        }
+        out.push(summarize_offer(state)?);
     }
+    out.sort_by(|a, b| {
+        (a.offer.created_ts, &a.root_action_hash).cmp(&(b.offer.created_ts, &b.root_action_hash))
+    });
     Ok(out)
 }
 
@@ -968,191 +1000,127 @@ fn list_offer_summaries_all_scoped(input: Option<OfferQueryInput>) -> ExternResu
 
 #[hdk_extern]
 fn get_offer_latest(offer_root_hash: ActionHash) -> ExternResult<Option<OfferSummary>> {
-    let rec = match get_latest_offer_record(offer_root_hash.clone()) {
-        Ok(r) => r,
-        Err(_) => return Ok(None),
-    };
-    if let Some(o) = offer_from_record_entry(rec.entry())? {
-        let author = offer_author_agent(offer_root_hash.clone())?;
-        let (attestation_count, average_stars, helpful_count, showed_up_count) =
-            offer_reputation_stats(offer_root_hash.clone())?;
-        let response_count = offer_response_count(offer_root_hash.clone())?;
-        let help_interest = help_interest_summary(offer_root_hash.clone())?;
-        Ok(Some(OfferSummary {
-            root_action_hash: offer_root_hash,
-            offer: o,
-            author,
-            attestation_count,
-            response_count,
-            help_interest_count: help_interest.count,
-            my_help_interest: help_interest.mine,
-            average_stars,
-            helpful_count,
-            showed_up_count,
-        }))
-    } else {
-        Ok(None)
+    match get_offer_state(offer_root_hash) {
+        Ok(state) => Ok(Some(summarize_offer(state)?)),
+        Err(_) => Ok(None),
     }
 }
 
 #[hdk_extern]
 fn accept_offer(offer_root_hash: ActionHash) -> ExternResult<ActionHash> {
     let me = agent_info()?.agent_initial_pubkey;
-    let author = offer_author_agent(offer_root_hash.clone())?;
-    if author == me {
-        return Err(wasm_error!(WasmErrorInner::Guest(
-            "cannot accept your own offer".into()
-        )));
+    let state = get_offer_state(offer_root_hash.clone())?;
+    if state.author == me {
+        return Err(guest_error("cannot accept your own offer"));
     }
-    if acceptance_link_count(offer_root_hash.clone())? > 0 {
-        return Err(wasm_error!(WasmErrorInner::Guest(
-            "offer already accepted".into()
-        )));
+    if state.acceptance.is_some() {
+        return Err(guest_error("offer already accepted"));
     }
-    let record = get_latest_offer_record(offer_root_hash.clone())?;
-    let mut offer = offer_from_record_entry(record.entry())?
-        .ok_or(wasm_error!(WasmErrorInner::Guest("not an offer".into())))?;
-    if offer.status != STATUS_OPEN {
-        return Err(wasm_error!(WasmErrorInner::Guest(
-            "offer not open".into()
-        )));
+    if state.offer.status != STATUS_OPEN {
+        return Err(guest_error("offer not open"));
     }
-    let now = now_secs()?;
-    let acc = Acceptance {
+    let ah = create_entry(&EntryTypes::Acceptance(Acceptance {
         offer_create_hash: offer_root_hash.clone(),
-        created_ts: now,
-    };
-    let acc_ah = create_entry(&EntryTypes::Acceptance(acc))?;
-    create_link(
-        offer_root_hash.clone(),
-        acc_ah.clone(),
-        LinkTypes::OfferToAcceptance,
-        (),
-    )?;
-    offer.status = STATUS_COMMITTED;
-    let latest = record.action_address().clone();
-    update_entry(latest, &EntryTypes::OfferOrNeed(offer))?;
-    Ok(acc_ah)
+        created_ts: now_secs()?,
+    }))?;
+    create_link(offer_root_hash, ah.clone(), LinkTypes::OfferToAcceptance, ())?;
+    Ok(ah)
 }
 
 #[hdk_extern]
 fn mark_in_progress(offer_root_hash: ActionHash) -> ExternResult<ActionHash> {
     let me = agent_info()?.agent_initial_pubkey;
-    let acceptor = acceptance_agent(offer_root_hash.clone())?;
-    if acceptor != me {
-        return Err(wasm_error!(WasmErrorInner::Guest(
-            "only acceptor".into()
-        )));
+    let state = get_offer_state(offer_root_hash.clone())?;
+    let accepted = state.accepted()?;
+    if accepted.agent != me {
+        return Err(guest_error("only acceptor"));
     }
-    let record = get_latest_offer_record(offer_root_hash.clone())?;
-    let mut offer = offer_from_record_entry(record.entry())?
-        .ok_or(wasm_error!(WasmErrorInner::Guest("not an offer".into())))?;
-    if offer.status != STATUS_COMMITTED {
-        return Err(wasm_error!(WasmErrorInner::Guest("bad status".into())));
+    if state.offer.status != STATUS_COMMITTED {
+        return Err(guest_error("bad status"));
     }
-    offer.status = STATUS_IN_PROGRESS;
-    let latest = record.action_address().clone();
-    update_entry(latest, &EntryTypes::OfferOrNeed(offer))
+    let ah = create_entry(&EntryTypes::ProgressMark(ProgressMark {
+        offer_create_hash: offer_root_hash.clone(),
+        acceptance_hash: accepted.hash.clone(),
+        created_ts: now_secs()?,
+    }))?;
+    create_link(offer_root_hash, ah.clone(), LinkTypes::OfferToProgress, ())?;
+    Ok(ah)
 }
 
 #[hdk_extern]
 fn mark_fulfilled(input: MarkFulfilledInput) -> ExternResult<ActionHash> {
-    let offer_root_hash = input.offer_root_hash;
-    let note = input.note;
     let me = agent_info()?.agent_initial_pubkey;
-    let author = offer_author_agent(offer_root_hash.clone())?;
-    let acceptor = acceptance_agent(offer_root_hash.clone()).ok();
-    let record = get_latest_offer_record(offer_root_hash.clone())?;
-    let mut offer = offer_from_record_entry(record.entry())?
-        .ok_or(wasm_error!(WasmErrorInner::Guest("not an offer".into())))?;
-    let allowed = match offer.status {
-        st if st == STATUS_COMMITTED || st == STATUS_IN_PROGRESS => {
-            me == author || acceptor.as_ref() == Some(&me)
-        }
-        _ => false,
-    };
-    if !allowed {
-        return Err(wasm_error!(WasmErrorInner::Guest(
-            "cannot fulfill from this status or role".into()
-        )));
+    let state = get_offer_state(input.offer_root_hash.clone())?;
+    let in_flight = matches!(state.offer.status, STATUS_COMMITTED | STATUS_IN_PROGRESS);
+    if !in_flight || !state.is_participant(&me) {
+        return Err(guest_error("cannot fulfill from this status or role"));
     }
-    let now = now_secs()?;
-    let ful = FulfillmentNote {
-        offer_create_hash: offer_root_hash.clone(),
-        note: note.clone(),
-        created_ts: now,
-    };
-    let ful_ah = create_entry(&EntryTypes::FulfillmentNote(ful))?;
+    let ah = create_entry(&EntryTypes::FulfillmentNote(FulfillmentNote {
+        offer_create_hash: input.offer_root_hash.clone(),
+        acceptance_hash: state.accepted()?.hash.clone(),
+        note: input.note,
+        created_ts: now_secs()?,
+    }))?;
     create_link(
-        offer_root_hash.clone(),
-        ful_ah.clone(),
+        input.offer_root_hash,
+        ah.clone(),
         LinkTypes::OfferToFulfillment,
         (),
     )?;
-    offer.status = STATUS_FULFILLED;
-    let latest = record.action_address().clone();
-    update_entry(latest, &EntryTypes::OfferOrNeed(offer))?;
-    Ok(ful_ah)
+    Ok(ah)
 }
 
 #[hdk_extern]
 fn cancel_offer(offer_root_hash: ActionHash) -> ExternResult<ActionHash> {
     let me = agent_info()?.agent_initial_pubkey;
-    let author = offer_author_agent(offer_root_hash.clone())?;
-    if author != me {
-        return Err(wasm_error!(WasmErrorInner::Guest("only author".into())));
+    let state = get_offer_state(offer_root_hash.clone())?;
+    if state.author != me {
+        return Err(guest_error("only author"));
     }
-    if acceptance_link_count(offer_root_hash.clone())? > 0 {
-        return Err(wasm_error!(WasmErrorInner::Guest(
-            "cannot cancel: offer has an acceptance".into()
-        )));
+    if state.acceptance.is_some() {
+        return Err(guest_error("cannot cancel: offer has an acceptance"));
     }
-    let record = get_latest_offer_record(offer_root_hash.clone())?;
-    let mut offer = offer_from_record_entry(record.entry())?
-        .ok_or(wasm_error!(WasmErrorInner::Guest("not an offer".into())))?;
-    if offer.status != STATUS_OPEN {
-        return Err(wasm_error!(WasmErrorInner::Guest(
-            "can only cancel open offers".into()
-        )));
+    if state.offer.status != STATUS_OPEN {
+        return Err(guest_error("can only cancel open offers"));
     }
+    let mut offer = state.offer;
     offer.status = STATUS_CANCELLED;
-    let latest = record.action_address().clone();
-    update_entry(latest, &EntryTypes::OfferOrNeed(offer))
+    update_entry(offer_root_hash, &EntryTypes::OfferOrNeed(offer))
 }
 
 #[hdk_extern]
 fn create_attestation(input: AttestationInput) -> ExternResult<ActionHash> {
-    let record = get_latest_offer_record(input.offer_root_hash.clone())?;
-    let offer = offer_from_record_entry(record.entry())?
-        .ok_or(wasm_error!(WasmErrorInner::Guest("not an offer".into())))?;
-    if offer.status != STATUS_FULFILLED {
-        return Err(wasm_error!(WasmErrorInner::Guest(
-            "attest only after fulfilled".into()
-        )));
+    let me = agent_info()?.agent_initial_pubkey;
+    let state = get_offer_state(input.offer_root_hash.clone())?;
+    let fulfillment = match &state.fulfillment {
+        Some(f) if state.offer.status == STATUS_FULFILLED => f,
+        _ => return Err(guest_error("attest only after fulfilled")),
+    };
+    if !state.is_participant(&me) {
+        return Err(guest_error("only the poster or acceptor can attest"));
     }
-    let now = now_secs()?;
-    let a = Attestation {
+    let ah = create_entry(&EntryTypes::Attestation(Attestation {
         offer_create_hash: input.offer_root_hash.clone(),
+        fulfillment_hash: fulfillment.hash.clone(),
         kind: input.kind,
         note: input.note,
         stars: input.stars,
         helpful: input.helpful,
         showed_up: input.showed_up,
-        created_ts: now,
-    };
-    let ah = create_entry(&EntryTypes::Attestation(a))?;
+        created_ts: now_secs()?,
+    }))?;
     create_link(
-        input.offer_root_hash.clone(),
+        input.offer_root_hash,
         ah.clone(),
         LinkTypes::OfferToAttestation,
-        agent_link_tag()?,
+        my_link_tag()?,
     )?;
     Ok(ah)
 }
 
 #[hdk_extern]
 fn create_report(input: ReportInput) -> ExternResult<ActionHash> {
-    let _ = get_latest_offer_record(input.offer_root_hash.clone())?;
+    let _ = get_offer_root(input.offer_root_hash.clone())?;
     let now = now_secs()?;
     let r = Report {
         offer_create_hash: input.offer_root_hash.clone(),
@@ -1164,14 +1132,15 @@ fn create_report(input: ReportInput) -> ExternResult<ActionHash> {
         input.offer_root_hash.clone(),
         ah.clone(),
         LinkTypes::OfferToReport,
-        agent_link_tag()?,
+        my_link_tag()?,
     )?;
     Ok(ah)
 }
 
 #[hdk_extern]
 fn create_thread_reply(input: ThreadReplyInput) -> ExternResult<ActionHash> {
-    assert_can_post_thread_reply(input.offer_root_hash.clone())?;
+    let acceptance_hash =
+        thread_reply_acceptance(&get_offer_state(input.offer_root_hash.clone())?)?;
     let body = input.body.trim().to_string();
     if body.is_empty() || body.len() > NOTE_MAX {
         return Err(wasm_error!(WasmErrorInner::Guest(
@@ -1181,6 +1150,7 @@ fn create_thread_reply(input: ThreadReplyInput) -> ExternResult<ActionHash> {
     let now = now_secs()?;
     let tr = ThreadReply {
         offer_create_hash: input.offer_root_hash.clone(),
+        acceptance_hash,
         body: body.clone(),
         created_ts: now,
     };
@@ -1197,9 +1167,7 @@ fn create_thread_reply(input: ThreadReplyInput) -> ExternResult<ActionHash> {
 #[hdk_extern]
 fn toggle_help_interest(offer_root_hash: ActionHash) -> ExternResult<HelpInterestSummary> {
     let me = agent_info()?.agent_initial_pubkey;
-    let record = get_latest_offer_record(offer_root_hash.clone())?;
-    let offer = offer_from_record_entry(record.entry())?
-        .ok_or(wasm_error!(WasmErrorInner::Guest("not an offer".into())))?;
+    let offer = get_offer_state(offer_root_hash.clone())?.offer;
     if offer.status == STATUS_FULFILLED || offer.status == STATUS_CANCELLED {
         return Err(wasm_error!(WasmErrorInner::Guest(
             "cannot heart a finished or cancelled post".into(),
@@ -1227,83 +1195,35 @@ fn toggle_help_interest(offer_root_hash: ActionHash) -> ExternResult<HelpInteres
     help_interest_summary(offer_root_hash)
 }
 
-fn count_attestation_links(offer_root_hash: ActionHash) -> ExternResult<usize> {
-    let q = LinkQuery::try_new(offer_root_hash, LinkTypes::OfferToAttestation)?;
-    let links = get_links(q, GetStrategy::default())?;
-    Ok(links.len())
-}
-
 #[hdk_extern]
 fn count_attestations_for_offer(offer_root_hash: ActionHash) -> ExternResult<usize> {
-    count_attestation_links(offer_root_hash)
+    Ok(gather_attestation_summaries(&get_offer_state(offer_root_hash)?)?.len())
 }
 
 #[hdk_extern]
 fn get_acceptance_summary(offer_root_hash: ActionHash) -> ExternResult<Option<AcceptanceSummary>> {
-    fetch_acceptance_summary(offer_root_hash)
+    Ok(acceptance_summary(&get_offer_state(offer_root_hash)?))
 }
 
 #[hdk_extern]
 fn get_fulfillment_summary(offer_root_hash: ActionHash) -> ExternResult<Option<FulfillmentSummary>> {
-    let q = LinkQuery::try_new(offer_root_hash, LinkTypes::OfferToFulfillment)?;
-    let links = get_links(q, GetStrategy::default())?;
-    let Some(first) = links.first() else {
-        return Ok(None);
-    };
-    let Some(ah) = first.target.clone().into_action_hash() else {
-        return Ok(None);
-    };
-    let Some(rec) = get(ah, GetOptions::network())? else {
-        return Ok(None);
-    };
-    let entry = match rec.entry() {
-        RecordEntry::Present(e) => e,
-        _ => return Ok(None),
-    };
-    let ful = match EntryTypes::try_from((UnitEntryTypes::FulfillmentNote, entry)) {
-        Ok(EntryTypes::FulfillmentNote(f)) => f,
-        _ => return Ok(None),
-    };
-    Ok(Some(FulfillmentSummary {
-        note: ful.note,
-        created_ts: ful.created_ts,
-        author: rec.action().author().clone(),
-    }))
+    Ok(get_offer_state(offer_root_hash)?
+        .fulfillment
+        .map(|f| FulfillmentSummary {
+            note: f.note.note,
+            created_ts: f.note.created_ts,
+            author: f.author,
+        }))
 }
 
 #[hdk_extern]
 fn list_attestation_summaries(offer_root_hash: ActionHash) -> ExternResult<Vec<AttestationSummary>> {
-    gather_attestation_summaries(offer_root_hash)
+    gather_attestation_summaries(&get_offer_state(offer_root_hash)?)
 }
 
 #[hdk_extern]
 fn list_thread_replies(offer_root_hash: ActionHash) -> ExternResult<Vec<ThreadReplySummary>> {
-    let q = LinkQuery::try_new(offer_root_hash, LinkTypes::OfferToThreadReply)?;
-    let links = get_links(q, GetStrategy::default())?;
-    let mut out = Vec::new();
-    for l in links {
-        let Some(ah) = l.target.into_action_hash() else {
-            continue;
-        };
-        let Some(rec) = get(ah, GetOptions::network())? else {
-            continue;
-        };
-        let entry = match rec.entry() {
-            RecordEntry::Present(e) => e,
-            _ => continue,
-        };
-        let tr = match EntryTypes::try_from((UnitEntryTypes::ThreadReply, entry)) {
-            Ok(EntryTypes::ThreadReply(t)) => t,
-            _ => continue,
-        };
-        out.push(ThreadReplySummary {
-            body: tr.body,
-            created_ts: tr.created_ts,
-            author: rec.action().author().clone(),
-        });
-    }
-    out.sort_by_key(|r| r.created_ts);
-    Ok(out)
+    gather_thread_replies(&get_offer_state(offer_root_hash)?)
 }
 
 #[hdk_extern]
@@ -1362,13 +1282,14 @@ fn get_coordinator_stats(region_filter: Option<String>) -> ExternResult<Coordina
             }
             _ => {}
         }
-        if let Some(acc) = fetch_acceptance_summary(sum.root_action_hash.clone())? {
+        let state = get_offer_state(sum.root_action_hash.clone())?;
+        if let Some(acc) = acceptance_summary(&state) {
             let delta = acc.created_ts - o.created_ts;
             if delta > 0 {
                 accept_deltas.push(delta);
             }
         }
-        let atts = gather_attestation_summaries(sum.root_action_hash.clone())?;
+        let atts = gather_attestation_summaries(&state)?;
         s.attestation_entries_total += atts.len();
         for a in atts {
             *attestor_hits.entry(a.author).or_insert(0) += 1;

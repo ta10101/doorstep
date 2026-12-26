@@ -22,13 +22,16 @@ Covenant is a neighborhood-scoped mutual aid hApp: **offers and needs**, **accep
 
 ## Entry types (summary)
 
-- **OfferOrNeed** — `kind` (offer/need), `crisis_mode`, `region_code`, `title`, `body`, `expires_ts`, `status`, `created_ts`.
-- **Acceptance** — links to offer create hash; single acceptor per offer (enforced by validation on link type `OfferToAcceptance`).
-- **FulfillmentNote** — optional text after resolution; linked via `OfferToFulfillment`.
-- **Attestation** — post-fulfillment signal (`showed_up` / `accurate`); **one per agent per offer** via link tag = agent pubkey prefix.
-- **Report** — reason text; **one per agent per offer** via tagged link `OfferToReport`.
+- **OfferOrNeed** — `kind` (offer/need), `crisis_mode`, `region_code`, `title`, `body`, `expires_ts`, `status`, `created_ts`. Only the poster can update it, and only to cancel; every other field is locked.
+- **Acceptance** — links to offer create hash; never by the poster. Validation cannot stop two neighbors accepting at the same moment, so every peer settles on the same one: the acceptance the poster marked fulfilled, otherwise the earliest by action timestamp.
+- **ProgressMark** — written by the acceptor when work starts; linked via `OfferToProgress`.
+- **FulfillmentNote** — optional text after resolution, by the poster or acceptor; cites the acceptance; linked via `OfferToFulfillment`.
+- **Attestation** — post-fulfillment signal (`showed_up` / `accurate`); **one per agent per offer**, poster and acceptor only; cites the fulfillment (enforced by validation).
+- **Report** — reason text; **one per agent per offer** (enforced by validation).
 
 ## Status machine (`OfferOrNeed.status`)
+
+The poster's entry only stores Open or Cancelled. The coordinator zome derives the rest from the records above. A cancelled offer stays cancelled.
 
 | Value | Name | Notes |
 |-------|------|--------|

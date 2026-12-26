@@ -1,0 +1,16 @@
+[package]
+name = "covenant_hostile"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "Test only: writes raw records with none of the coordinator's checks. Never ship this."
+
+[lib]
+crate-type = ["cdylib"]
+name = "covenant_hostile"
+
+[dependencies]
+covenant_integrity = { workspace = true }
+hdk = { workspace = true }
+holochain_serialized_bytes = { workspace = true }
+serde = { workspace = true }

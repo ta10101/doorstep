@@ -1,0 +1,15 @@
+---
+manifest_version: "0"
+name: covenant-hostile
+description: "Test only: the real DNA plus a coordinator zome that skips every check"
+roles:
+  - name: covenant
+    provisioning:
+      strategy: create
+      deferred: false
+    dna:
+      path: "../covenant.dna"
+      modifiers:
+        network_seed: ~
+        properties: ~
+      clone_limit: 0

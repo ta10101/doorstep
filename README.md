@@ -48,6 +48,7 @@ That guide covers:
 - starting a Holo Edge Node with Docker Compose
 - attaching an app interface
 - minting a browser token safely
+- using the bootstrap auth service so browser sessions do not depend on a baked token
 - building a static bundle for your own hostname
 - proxying `/ws` over HTTPS/WSS
 

@@ -85,6 +85,7 @@ import {
 } from "../holochain/types";
 
 const SELECTED_NEIGHBORHOOD_KEY = "covenant_selected_neighborhood";
+const EDGE_AUTH_SESSION_KEY = "doorstep_edge_session";
 const ALL_NEIGHBORHOODS_VALUE = "__all__";
 const NEEDS_MORE_HELPERS_THRESHOLD = 2;
 
@@ -377,6 +378,11 @@ export default function BoardPage() {
     if (typeof window === "undefined") return ALL_NEIGHBORHOODS_VALUE;
     return sessionStorage.getItem(SELECTED_NEIGHBORHOOD_KEY) ?? ALL_NEIGHBORHOODS_VALUE;
   });
+  const edgeAuthBaseUrl = import.meta.env.VITE_EDGE_AUTH_URL?.trim() || "";
+  const [edgeAuthEmail, setEdgeAuthEmail] = useState("");
+  const [edgeAuthMessage, setEdgeAuthMessage] = useState("");
+  const [edgeAuthBusy, setEdgeAuthBusy] = useState(false);
+  const [hasEdgeSession, setHasEdgeSession] = useState(false);
   const selectedNeighborhoodRoot = useMemo(() => {
     if (
       !selectedNeighborhoodKey ||
@@ -498,6 +504,26 @@ export default function BoardPage() {
   }, [selectedNeighborhoodKey]);
 
   useEffect(() => {
+    if (!edgeAuthBaseUrl || typeof window === "undefined") return;
+    try {
+      const url = new URL(window.location.href);
+      const session = url.searchParams.get("doorstep_edge_session")?.trim();
+      if (session) {
+        localStorage.setItem(EDGE_AUTH_SESSION_KEY, session);
+        url.searchParams.delete("doorstep_edge_session");
+        history.replaceState(null, "", url.pathname + url.search + url.hash);
+        setHasEdgeSession(true);
+        setEdgeAuthMessage("Email confirmed. Continue below to load a fresh board session.");
+        toast.success("Email confirmed. You can continue into the board now.");
+      } else {
+        setHasEdgeSession(Boolean(localStorage.getItem(EDGE_AUTH_SESSION_KEY)?.trim()));
+      }
+    } catch {
+      /* ignore browser storage quirks */
+    }
+  }, [edgeAuthBaseUrl]);
+
+  useEffect(() => {
     setCreateForm((current) => ({
       ...current,
       region_code: selectedNeighborhood?.neighborhood.area ?? current.region_code,
@@ -539,6 +565,144 @@ export default function BoardPage() {
       setAttestationCount(items.length),
     );
   }, [attestationOpen, listAttestations, selectedPost]);
+
+  const edgeAuthRegister = async () => {
+    if (!edgeAuthBaseUrl) return;
+    if (!edgeAuthEmail.trim()) {
+      setEdgeAuthMessage("Enter your email first.");
+      return;
+    }
+    if (!nickname.trim()) {
+      setEdgeAuthMessage("Choose the nickname neighbors will see first.");
+      return;
+    }
+    setEdgeAuthBusy(true);
+    setEdgeAuthMessage("Sending sign-in link…");
+    try {
+      const response = await fetch(`${edgeAuthBaseUrl.replace(/\/+$/, "")}/api/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: edgeAuthEmail.trim(),
+          nickname: nickname.trim(),
+        }),
+      });
+      const body = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        devLink?: string;
+      };
+      if (!response.ok) {
+        setEdgeAuthMessage(body.error ?? `Could not send link (${response.status}).`);
+        return;
+      }
+      setEdgeAuthMessage(
+        body.devLink
+          ? `Link ready: ${body.devLink}`
+          : "Check your email, open the link, then come back here and continue.",
+      );
+      toast.success("Sign-in link sent.");
+    } catch (error) {
+      setEdgeAuthMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      setEdgeAuthBusy(false);
+    }
+  };
+
+  const edgeAuthRecover = async () => {
+    if (!edgeAuthBaseUrl) return;
+    if (!edgeAuthEmail.trim()) {
+      setEdgeAuthMessage("Enter your email first.");
+      return;
+    }
+    setEdgeAuthBusy(true);
+    setEdgeAuthMessage("Sending recovery link…");
+    try {
+      const response = await fetch(
+        `${edgeAuthBaseUrl.replace(/\/+$/, "")}/api/recover/request`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: edgeAuthEmail.trim() }),
+        },
+      );
+      const body = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        devLink?: string;
+      };
+      if (!response.ok) {
+        setEdgeAuthMessage(body.error ?? `Could not send recovery link (${response.status}).`);
+        return;
+      }
+      setEdgeAuthMessage(
+        body.devLink
+          ? `Recovery link ready: ${body.devLink}`
+          : "Recovery link sent. Open it, then continue here.",
+      );
+      toast.success("Recovery link sent.");
+    } catch (error) {
+      setEdgeAuthMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      setEdgeAuthBusy(false);
+    }
+  };
+
+  const edgeAuthBootstrapAndConnect = async () => {
+    if (!edgeAuthBaseUrl) return;
+    if (!nickname.trim()) {
+      setEdgeAuthMessage("Choose your nickname first.");
+      return;
+    }
+    let session = "";
+    try {
+      session = localStorage.getItem(EDGE_AUTH_SESSION_KEY)?.trim() || "";
+    } catch {
+      /* ignore */
+    }
+    if (!session) {
+      setEdgeAuthMessage("Open the link from your email first, then continue here.");
+      return;
+    }
+    setEdgeAuthBusy(true);
+    setEdgeAuthMessage("Loading a fresh board session…");
+    try {
+      const response = await fetch(
+        `${edgeAuthBaseUrl.replace(/\/+$/, "")}/api/auth/bootstrap`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${session}`,
+          },
+          body: "{}",
+        },
+      );
+      const body = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        appWsUrl?: string | null;
+        interfaceToken?: number[];
+        zomeSigningCredentials?: string | null;
+      };
+      if (!response.ok) {
+        setEdgeAuthMessage(body.error ?? `Bootstrap failed (${response.status}).`);
+        return;
+      }
+      if (!Array.isArray(body.interfaceToken)) {
+        setEdgeAuthMessage("Bootstrap did not return a usable board token.");
+        return;
+      }
+      await connectAsMe({
+        nick: nickname.trim(),
+        appUrl: body.appWsUrl?.trim() || undefined,
+        tokenJson: JSON.stringify(body.interfaceToken),
+        zomeSigningJson: body.zomeSigningCredentials?.trim() || undefined,
+      });
+      setEdgeAuthMessage("Connected with a fresh server-issued session.");
+    } catch (error) {
+      setEdgeAuthMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      setEdgeAuthBusy(false);
+    }
+  };
 
   const filteredPosts = useMemo(() => {
     const search = searchQuery.trim().toLowerCase();
@@ -886,6 +1050,8 @@ export default function BoardPage() {
     <Accordion type="single" collapsible className="space-y-5">
       {items.map((post) => {
         const mine = isOwnPost(post);
+        const helping =
+          !mine && !!post.acceptor && encodeHashToBase64(post.acceptor) === agentPubKeyB64;
         const categoryLabel = categoryLabelByKey.get(post.offer.category_key);
         const category = categoryPresentation(
           categoryLabel ?? post.offer.category_key,
@@ -1050,7 +1216,7 @@ export default function BoardPage() {
                         Mark done / helped
                       </Button>
                     )}
-                  {!mine && post.offer.status === STATUS_COMMITTED && (
+                  {helping && post.offer.status === STATUS_COMMITTED && (
                     <Button
                       variant="outline"
                       size="sm"
@@ -1060,7 +1226,7 @@ export default function BoardPage() {
                       Mark in progress
                     </Button>
                   )}
-                  {!mine &&
+                  {helping &&
                     (post.offer.status === STATUS_COMMITTED ||
                       post.offer.status === STATUS_IN_PROGRESS) && (
                       <Button
@@ -1072,7 +1238,7 @@ export default function BoardPage() {
                         Mark completed
                       </Button>
                     )}
-                  {post.offer.status === STATUS_FULFILLED && !mine && (
+                  {post.offer.status === STATUS_FULFILLED && (mine || helping) && (
                     <Button size="sm" onClick={() => openAttestationDialog(post)}>
                       <Star className="mr-2 h-4 w-4" />
                       Leave thanks
@@ -1583,6 +1749,65 @@ export default function BoardPage() {
                 )}
               </CardContent>
             </Card>
+
+            {edgeAuthBaseUrl && !isPublicDemoOnly && (
+              <Card className="mt-4 border-primary/20 bg-primary/5">
+                <CardContent className="space-y-4 p-5">
+                  <div className="space-y-1">
+                    <div className="text-sm font-semibold">Email bootstrap</div>
+                    <p className="text-sm text-muted-foreground">
+                      Use email once, then this page fetches a fresh token and signing bundle
+                      from the server each time you continue. That keeps browser sessions from
+                      depending on a baked static token.
+                    </p>
+                  </div>
+                  <div className="grid gap-4 md:grid-cols-[1.4fr_auto_auto_auto]">
+                    <div className="space-y-2">
+                      <Label htmlFor="edge-auth-email">Email</Label>
+                      <Input
+                        id="edge-auth-email"
+                        type="email"
+                        value={edgeAuthEmail}
+                        onChange={(e) => setEdgeAuthEmail(e.target.value)}
+                        placeholder="you@example.org"
+                      />
+                    </div>
+                    <div className="flex items-end">
+                      <Button
+                        variant="outline"
+                        onClick={() => void edgeAuthRegister()}
+                        disabled={edgeAuthBusy}
+                      >
+                        Email me a link
+                      </Button>
+                    </div>
+                    <div className="flex items-end">
+                      <Button
+                        variant="outline"
+                        onClick={() => void edgeAuthRecover()}
+                        disabled={edgeAuthBusy}
+                      >
+                        Recover access
+                      </Button>
+                    </div>
+                    <div className="flex items-end">
+                      <Button
+                        onClick={() => void edgeAuthBootstrapAndConnect()}
+                        disabled={edgeAuthBusy}
+                      >
+                        {hasEdgeSession ? "Continue with email" : "Load email session"}
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="rounded-lg border bg-background/80 px-4 py-3 text-sm text-muted-foreground">
+                    {edgeAuthMessage ||
+                      (hasEdgeSession
+                        ? "Session saved in this browser. Continue when you are ready."
+                        : "No email session saved yet. Open the sign-in link first.")}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
 
             <Card className="mt-4 border-border/70 bg-background/90">
               <CardContent className="grid gap-4 p-5 md:grid-cols-3">

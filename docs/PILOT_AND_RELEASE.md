@@ -3,7 +3,8 @@
 ## Security review checklist
 
 - **Capability tokens:** default zome calls are **unrestricted** in dev; for production, tighten `init` / cap grants per Holochain best practices.
-- **Validation:** all writes go through integrity rules (lengths, status transitions, single acceptance, tagged attestation/report links).
+- **Validation:** all writes go through integrity rules: lengths, who may write each record, matching link bases and targets, one attestation/report per agent, author-only updates and deletes. `tests/hostile_peer.test.ts` attacks them with a modified coordinator zome.
+- **Known limit:** action timestamps are set by their author. A modified app could backdate an acceptance to take over an offer that is accepted but not yet marked fulfilled by the poster.
 - **Entry size:** enforce max sizes in validation (`title`, `body`, `reason`, `note`).
 - **Dependencies:** pin `hdk` / `hdi` to the same minor series as your Holochain `hc` binary; run `cargo audit` in CI when Rust is available.
 

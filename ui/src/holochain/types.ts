@@ -41,6 +41,8 @@ export interface OfferSummary {
   root_action_hash: Uint8Array;
   offer: OfferOrNeed;
   author?: Uint8Array;
+  /** The neighbor who picked this up, once accepted. */
+  acceptor?: Uint8Array | null;
   attestation_count?: number;
   response_count?: number;
   help_interest_count?: number;

@@ -10,9 +10,8 @@ dist/
 *.happ
 *.dna
 *.webhapp
-/workdir/*
-!/workdir/happ.yaml
-!/workdir/web-happ.yaml
+**/workdir/*
+!**/workdir/*.yaml
 dnas/*/workdir/*.dna
 .env
 .env.*
