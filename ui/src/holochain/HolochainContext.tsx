@@ -78,6 +78,7 @@ const SS_DEMO_OWN_POSTS = "covenant_demo_own_posts_v1";
 const SS_NICK = "covenant_nick";
 const SS_CONNECT_SESSION = "covenant_connect_session_v1";
 const CONNECT_TIMEOUT_MS = 300_000;
+const FIRST_CALL_TIMEOUT_MS = 30_000;
 
 let doConnectGeneration = 0;
 let applyConnectCodesGeneration = 0;
@@ -348,6 +349,27 @@ function abortPromise(signal: AbortSignal): Promise<never> {
 /** The app client's transport is only closable when it is a websocket (not Tauri IPC). */
 async function closeAppWebsocketTransport(ws: AppWebsocket): Promise<void> {
   if (ws.client instanceof WsClient) await ws.client.close();
+}
+
+/**
+ * The first zome call by a new agent runs `init`, which writes to its source chain. The board
+ * loads with several calls at once, and all but one of them would fail with "source chain head
+ * has moved", so let a single call finish first. The board's own calls report any real problem.
+ */
+async function finishFirstRunSetup(ws: AppWebsocket): Promise<void> {
+  try {
+    await ws.callZome(
+      {
+        role_name: ROLE,
+        zome_name: ZOME,
+        fn_name: "list_neighborhoods",
+        payload: null,
+      },
+      FIRST_CALL_TIMEOUT_MS,
+    );
+  } catch (error) {
+    console.warn("[Connect] first zome call failed", error);
+  }
 }
 
 async function connectAppWebsocketWithAuthSettle(
@@ -625,11 +647,16 @@ export function HolochainProvider({ children }: { children: React.ReactNode }) {
           await closeAppWebsocketTransport(client).catch(() => {});
           return;
         }
+        applySigningForConnectKind(kind, zomeSigningOverride);
+        await finishFirstRunSetup(client);
+        if (gen !== doConnectGeneration) {
+          await closeAppWebsocketTransport(client).catch(() => {});
+          return;
+        }
         setAppWs(client);
         setAgentPubKey(client.myPubKey);
         lastAppSessionRef.current = { url: new URL(url.href), token: [...token] };
         connectKindRef.current = kind;
-        applySigningForConnectKind(kind, zomeSigningOverride);
         try {
           sessionStorage.setItem(SS_NICK, nick);
         } catch {
