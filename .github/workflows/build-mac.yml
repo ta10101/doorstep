@@ -1,0 +1,94 @@
+# Builds the Mac app for both chip types, then starts each one on a Mac of its own and checks
+# that the two find each other. Start it by hand: Actions > Build Mac app > Run workflow.
+name: Build Mac app
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+env:
+  KANGAROO_COMMIT: 11367c77c3d85c3cf6c0677a720c30c2435b049d # branch main-0.7
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: arm64, runner: macos-15 }
+          - { arch: x64, runner: macos-15-intel }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: doorstep
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: holochain/kangaroo-electron
+          ref: ${{ env.KANGAROO_COMMIT }}
+          path: kangaroo
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: yarn
+          cache-dependency-path: kangaroo/yarn.lock
+      - name: Build
+        working-directory: kangaroo
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: |
+          cp ../doorstep/desktop/covenant.webhapp pouch/
+          cp ../doorstep/desktop/kangaroo.config.covenant.ts kangaroo.config.ts
+          # No Apple certificate: sign ad hoc, or macOS calls the downloaded app damaged.
+          perl -0pi -e 's/^mac:\n/mac:\n  identity: "-"\n  hardenedRuntime: false\n/m' templates/electron-builder-template.yml
+          yarn install --frozen-lockfile
+          yarn fetch:binaries
+          yarn build:mac-${{ matrix.arch }}
+          ls -la dist
+          shasum -a 256 dist/*.dmg
+      - uses: actions/upload-artifact@v7
+        with:
+          name: doorstep-mac-${{ matrix.arch }}
+          path: kangaroo/dist/*.dmg
+          if-no-files-found: error
+
+  try:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: arm64, other: x64, runner: macos-15 }
+          - { arch: x64, other: arm64, runner: macos-15-intel }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: doorstep-mac-${{ matrix.arch }}
+          path: dmg
+      - name: Install from the dmg and check the signature
+        run: |
+          hdiutil attach dmg/*.dmg -mountpoint /tmp/doorstep -nobrowse -quiet
+          cp -R /tmp/doorstep/Doorstep.app /Applications/
+          hdiutil detach /tmp/doorstep -quiet
+          codesign --verify --deep --strict --verbose=2 /Applications/Doorstep.app
+          lipo -archs /Applications/Doorstep.app/Contents/MacOS/Doorstep
+      - name: Use the app
+        run: >
+          node desktop/try-app.mjs /Applications/Doorstep.app/Contents/MacOS/Doorstep
+          --seed "ci-${{ github.run_id }}-${{ github.run_attempt }}" --me ${{ matrix.arch }} --other ${{ matrix.other }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: try-${{ matrix.arch }}
+          path: try-output

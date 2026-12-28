@@ -53,3 +53,6 @@ workdir/edge-bundle/
 # Optional: IDE (uncomment if your team agrees)
 # .vscode/
 # .idea/
+
+# The packed app every desktop build ships, so all platforms join the same network
+!desktop/covenant.webhapp

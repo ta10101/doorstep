@@ -7,6 +7,7 @@ All notable changes to this project are documented here. Coordinator-only zome u
 ### Desktop app
 
 - Kangaroo settings for Holochain 0.7.3 (`desktop/kangaroo.config.covenant.ts`).
+- GitHub workflow that builds and tries out the Mac app (`.github/workflows/build-mac.yml`).
 - The desktop app opens on the board, shows **Connect as me** in every build, and remembers the nickname.
 
 ### Board (coordinator and UI only, same DNA hash)

@@ -49,6 +49,14 @@ Platform builds: `yarn build:linux`, `yarn build:win`, `yarn build:mac-arm64`, `
 
 On Linux the result is an AppImage and a `.deb` in `dist/`. Build in a Linux filesystem, not under `/mnt/c` in WSL. To try two users on one machine, start the app twice with `--profile a` and `--profile b`, and add `--network-seed some-test-name` to both so test posts stay off the real network.
 
+## Build the Mac app on GitHub
+
+No Mac needed: **Actions > Build Mac app > Run workflow**. It builds a `.dmg` for Apple chips and one for Intel, then installs each on a Mac of its own and runs `try-app.mjs`, which checks that the two computers see each other's posts. The files are under *Artifacts* on the run's page.
+
+The workflow packs `desktop/covenant.webhapp`. After changing the zomes or the UI, run `npm run build:webhapp` and copy `workdir/covenant.webhapp` over it. Every platform has to ship the same file, or installs may end up on separate networks.
+
+The app has no Apple certificate. On first start macOS refuses to open it; the user has to allow it under **System Settings > Privacy & Security > Open Anyway**.
+
 ## Network URLs
 
 Default **bootstrap / relay** in Kangaroo are for **testing**. For a pilot network, configure **your own** infrastructure and set stable URLs **before** users join — changing them later can **partition** the network.

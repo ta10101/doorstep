@@ -1,3 +1,4 @@
 # Avoid CRLF in WSL/Linux (breaks bash, Nix shellHook, shebangs)
 *.sh text eol=lf
 *.nix text eol=lf
+*.webhapp binary

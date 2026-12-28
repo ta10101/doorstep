@@ -1,0 +1,177 @@
+// Uses the built desktop app like a new user would: set up, connect, create a neighborhood, post,
+// restart, and find it all again. With --other it also waits for the post of a second computer
+// that runs this script at the same time with the same --seed.
+//
+//   node desktop/try-app.mjs <app executable> --seed <name> --me <name> [--other <name>]
+import { spawn } from "node:child_process";
+import { createWriteStream, mkdirSync, writeFileSync } from "node:fs";
+import { parseArgs } from "node:util";
+
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: { seed: { type: "string" }, me: { type: "string" }, other: { type: "string" } },
+});
+const [executable] = positionals;
+const { seed, me, other } = values;
+if (!executable || !seed || !me) throw new Error("Usage: see the top of this file");
+
+const OUT = "try-output";
+mkdirSync(OUT, { recursive: true });
+const log = createWriteStream(`${OUT}/app.log`);
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Repeats `check` until it returns something truthy. Errors count as "not yet". */
+async function until(what, seconds, check) {
+  const start = Date.now();
+  let last;
+  while (Date.now() - start < seconds * 1000) {
+    try {
+      last = await check();
+      if (last) {
+        console.log(`ok   ${what} (${((Date.now() - start) / 1000).toFixed(1)} s)`);
+        return last;
+      }
+    } catch (error) {
+      last = error.message;
+    }
+    await sleep(400);
+  }
+  throw new Error(`${what}: not within ${seconds} s (last: ${last})`);
+}
+
+/** Runs code in the app's main process through the Node inspector. */
+async function inMain(code) {
+  const [target] = await (await fetch("http://127.0.0.1:9229/json/list")).json();
+  const ws = new WebSocket(target.webSocketDebuggerUrl);
+  const reply = await new Promise((resolve, reject) => {
+    setTimeout(() => reject(new Error("the app did not answer")), 30_000).unref();
+    ws.onerror = () => reject(new Error("inspector connection failed"));
+    ws.onopen = () =>
+      ws.send(
+        JSON.stringify({
+          id: 1,
+          method: "Runtime.evaluate",
+          params: {
+            expression: `(async () => {
+              const { BrowserWindow } = process.mainModule.require("electron");
+              const win = BrowserWindow.getAllWindows()[0];
+              ${code}
+            })()`,
+            awaitPromise: true,
+            returnByValue: true,
+          },
+        }),
+      );
+    ws.onmessage = (message) => {
+      const data = JSON.parse(message.data);
+      if (data.id === 1) resolve(data.result);
+    };
+  }).finally(() => ws.close());
+  if (reply.exceptionDetails) {
+    throw new Error(reply.exceptionDetails.exception?.description ?? "error in the app");
+  }
+  return reply.result.value;
+}
+
+const inPage = (code) =>
+  inMain(`return win.webContents.executeJavaScript(${JSON.stringify(`(async () => {
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const text = () => document.body.innerText;
+    const dialog = () => document.querySelector("[role=dialog]");
+    const button = (label, root = document) =>
+      [...root.querySelectorAll("button")].filter((b) => b.innerText.trim() === label).pop();
+    const fill = (element, value) => {
+      const type = element.tagName === "TEXTAREA" ? HTMLTextAreaElement : HTMLInputElement;
+      Object.getOwnPropertyDescriptor(type.prototype, "value").set.call(element, value);
+      element.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    ${code}
+  })()`)}, true)`);
+
+async function screenshot(name) {
+  const png = await inMain(
+    `return (await win.webContents.capturePage()).toPNG().toString("base64")`,
+  );
+  writeFileSync(`${OUT}/${name}.png`, Buffer.from(png, "base64"));
+}
+
+async function start() {
+  const app = spawn(
+    executable,
+    ["--profile", "try", "--network-seed", seed, "--print-holochain-logs"],
+    { stdio: ["ignore", "pipe", "pipe"] },
+  );
+  app.stdout.pipe(log, { end: false });
+  app.stderr.pipe(log, { end: false });
+  app.exited = new Promise((resolve) => app.once("exit", resolve));
+  process.once("exit", () => app.kill());
+  await sleep(4000);
+  if (app.exitCode !== null) throw new Error(`the app stopped with code ${app.exitCode}`);
+  app.kill("SIGUSR1"); // opens the inspector
+  await until("app window is open", 60, () => inMain("return !!win"));
+  return app;
+}
+
+const boardIsOpen = () => inPage(`return text().includes("Neighborhood Board")`);
+const connect = () =>
+  until("connected", 60, () =>
+    inPage(`button("Connect as me")?.click(); await wait(500);
+      return /CONNECTION\\s+Connected/.test(text())`),
+  );
+
+async function main() {
+  let app = await start();
+  await until("setup without password", 60, () =>
+    inPage(`const b = document.getElementById("without-password-btn"); b?.click(); return !!b`),
+  );
+  await until("board opens", 90, boardIsOpen);
+  await inPage(`fill(document.getElementById("nickname"), "Tester ${me}"); await wait(300)`);
+  await connect();
+
+  await inPage(`button("New neighborhood").click(); await wait(600);
+    const [name, area] = dialog().querySelectorAll("input");
+    fill(name, "Street ${me}"); fill(area, "North"); await wait(300);
+    button("Create neighborhood", dialog()).click()`);
+  await until("neighborhood created", 30, () => inPage(`return !dialog()`));
+
+  await inPage(`button("New Post").click(); await wait(600);
+    const inputs = dialog().querySelectorAll("input");
+    fill(inputs[0], "North"); fill(inputs[3], "Post from ${me}");
+    fill(dialog().querySelector("textarea"), "Test"); await wait(300);
+    button("Post", dialog()).click()`);
+  await until("own post is on the board", 30, () =>
+    inPage(`return !dialog() && text().includes("Post from ${me}")`),
+  );
+  await screenshot("board");
+
+  if (other) {
+    // Its neighborhood reaches the picker by itself; its posts show under "All neighborhoods".
+    await until(`post from the other computer (${other}) arrives`, 300, () =>
+      inPage(`button("All neighborhoods")?.click(); await wait(500);
+        return text().includes("Post from ${other}")`),
+    );
+    await screenshot("other");
+    await sleep(45_000); // stay online so the other computer gets ours too
+  }
+
+  app.kill();
+  await Promise.race([app.exited, sleep(15_000)]);
+  app = await start();
+  await until("board opens after a restart", 90, boardIsOpen);
+  await connect();
+  await until("own post survived the restart", 30, () =>
+    inPage(`button("All neighborhoods")?.click(); await wait(500);
+      return text().includes("Post from ${me}")`),
+  );
+  await screenshot("after-restart");
+  app.kill();
+}
+
+try {
+  await main();
+  process.exit(0);
+} catch (error) {
+  console.error(`FAIL ${error.message}`);
+  await screenshot("failure").catch(() => {});
+  process.exit(1);
+}
