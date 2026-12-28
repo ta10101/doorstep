@@ -54,6 +54,9 @@ jobs:
           cp ../doorstep/desktop/kangaroo.config.covenant.ts kangaroo.config.ts
           # No Apple certificate: sign ad hoc, or macOS calls the downloaded app damaged.
           perl -0pi -e 's/^mac:\n/mac:\n  identity: "-"\n  hardenedRuntime: false\n/m' templates/electron-builder-template.yml
+          # Only the file name. The app ID stays: the app finds its saved data by it.
+          perl -0pi -e 's/^dmg:\n  artifactName: \$\{name\}/dmg:\n  artifactName: Doorstep/m' templates/electron-builder-template.yml
+          grep -q 'artifactName: Doorstep-' templates/electron-builder-template.yml
           # Get the parts for the chip we build for, not for the machine we build on.
           yarn install --frozen-lockfile --ignore-platform
           perl -pi -e "s/process\.arch/'${{ matrix.arch }}'/g" scripts/fetch-binaries.js
