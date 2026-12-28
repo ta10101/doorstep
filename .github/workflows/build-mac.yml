@@ -46,7 +46,9 @@ jobs:
           perl -0pi -e 's/^mac:\n/mac:\n  identity: "-"\n  hardenedRuntime: false\n/m' templates/electron-builder-template.yml
           yarn install --frozen-lockfile
           yarn fetch:binaries
-          yarn build:mac-${{ matrix.arch }}
+          yarn build
+          # Without "never", electron-builder tries to publish a release when it runs on GitHub.
+          yarn electron-builder --mac dmg --${{ matrix.arch }} --publish never
           ls -la dist
           shasum -a 256 dist/*.dmg
       - uses: actions/upload-artifact@v7
