@@ -51,11 +51,15 @@ On Linux the result is an AppImage and a `.deb` in `dist/`. Build in a Linux fil
 
 ## Build the Mac app on GitHub
 
-No Mac needed: **Actions > Build Mac app > Run workflow**. It builds a `.dmg` for Apple chips and one for Intel, then installs each on a Mac of its own and runs `try-app.mjs`, which checks that the two computers see each other's posts. The files are under *Artifacts* on the run's page.
+No Mac needed: **Actions > Build Mac app > Run workflow**. It builds a `.dmg` for Apple chips and one for Intel, then installs each on a Mac of its own and runs `try-app.mjs`. The files are under *Artifacts* on the run's page. GitHub is often short of Macs; if a job is cancelled while waiting, choose **Re-run failed jobs**, or build for one chip type at a time.
 
 The workflow packs `desktop/covenant.webhapp`. After changing the zomes or the UI, run `npm run build:webhapp` and copy `workdir/covenant.webhapp` over it. Every platform has to ship the same file, or installs may end up on separate networks.
 
 The app has no Apple certificate. On first start macOS refuses to open it; the user has to allow it under **System Settings > Privacy & Security > Open Anyway**.
+
+## Test two computers
+
+**Actions > Test two computers > Run workflow** runs the app on a Linux machine and an Intel Mac at the same time and checks that each gets the other's post. It asks for the number of the *Build Mac app* run whose Mac app to use. Run it before each new version.
 
 ## Network URLs
 

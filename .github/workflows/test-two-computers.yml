@@ -9,8 +9,6 @@ on:
       mac_run:
         description: Number of the "Build Mac app" run with the Intel Mac app (the last part of its address)
         required: true
-  push: # only while this test is being made
-    branches: [two-computers]
 
 permissions:
   contents: read
@@ -71,7 +69,7 @@ jobs:
         with:
           name: doorstep-mac-x64
           path: dmg
-          run-id: ${{ inputs.mac_run || '52368662994' }}
+          run-id: ${{ inputs.mac_run }}
           github-token: ${{ github.token }}
       - name: Install
         run: |
