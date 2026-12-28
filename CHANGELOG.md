@@ -10,6 +10,10 @@ All notable changes to this project are documented here. Coordinator-only zome u
 - GitHub workflow that builds and tries out the Mac app (`.github/workflows/build-mac.yml`).
 - The desktop app opens on the board, shows **Connect as me** in every build, and remembers the nickname.
 
+### Meeting server
+
+- Guide and one-command setup for your own bootstrap and relay server (`server/`), tested on clean Ubuntu machines.
+
 ### Board (coordinator and UI only, same DNA hash)
 
 - New posts, neighborhoods and messages appear by themselves within about 10 seconds.

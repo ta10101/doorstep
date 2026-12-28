@@ -59,7 +59,7 @@ The app has no Apple certificate. On first start macOS refuses to open it; the u
 
 ## Network URLs
 
-Default **bootstrap / relay** in Kangaroo are for **testing**. For a pilot network, configure **your own** infrastructure and set stable URLs **before** users join — changing them later can **partition** the network.
+The built-in **bootstrap / relay** addresses are Holochain's public test servers. Before you invite real users, set up your own with [server/README.md](../server/README.md) and build the app with that address. Changing it later can split the network.
 
 ## See also
 

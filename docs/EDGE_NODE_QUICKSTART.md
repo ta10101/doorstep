@@ -57,6 +57,8 @@ Copy `workdir/covenant.happ` to the VPS or host it at a URL the edge node can fe
 
 Install and enable it with the edgenode tooling inside the container.
 
+To share a board with people who use the desktop app, the node has to be on the same network. Use the same `bootstrapUrl` and `relayUrl` as in `desktop/kangaroo.config.covenant.ts`, and the network seed the app was built with (`Doorstep-0.1.x` for version 0.1). This combination has not been tested yet.
+
 ## 3. Attach an app interface
 
 Use an admin WebSocket connection to:

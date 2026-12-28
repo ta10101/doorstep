@@ -1,0 +1,56 @@
+# Runs the meeting server setup on clean machines, with a certificate made for the test.
+name: Test meeting server setup
+on:
+  workflow_dispatch:
+  push:
+    paths: ['server/**', '.github/workflows/test-meeting-server.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Not ubuntu-24.04: a network program of GitHub's own uses port 443 on some of those.
+        runner: [ubuntu-22.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check the script
+        run: shellcheck server/setup-meeting-server.sh
+      - name: Make a certificate for the test
+        run: |
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -keyout key.pem -out cert.pem \
+            -subj /CN=meet.example.org -addext subjectAltName=DNS:meet.example.org
+      - name: Wrong use is refused
+        run: |
+          refused() { if "$@"; then echo "should have been refused: $*"; exit 1; fi; }
+          refused sudo bash server/setup-meeting-server.sh
+          refused sudo bash server/setup-meeting-server.sh 'bad name'
+          refused sudo bash server/setup-meeting-server.sh meet.example.org --cert cert.pem
+          refused bash server/setup-meeting-server.sh meet.example.org
+      - name: Set up without IPv6, then once more as an upgrade with IPv6
+        run: |
+          sudo sysctl -q net.ipv6.conf.all.disable_ipv6=1
+          sudo bash server/setup-meeting-server.sh meet.example.org --cert cert.pem --key key.pem
+          sudo sysctl -q net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.lo.disable_ipv6=0
+          sudo bash server/setup-meeting-server.sh meet.example.org --cert cert.pem --key key.pem
+      - name: The server works
+        run: |
+          set -x
+          test "$(curl -fsS --cacert cert.pem --resolve meet.example.org:443:127.0.0.1 https://meet.example.org/health)" = '{}'
+          curl -fsS --cacert cert.pem --resolve meet.example.org:443:127.0.0.1 -o /dev/null https://meet.example.org/ping
+          curl -fsS --cacert cert.pem --resolve 'meet.example.org:443:[::1]' https://meet.example.org/health
+          systemctl is-enabled doorstep-meeting
+          test "$(ps -o user:32= -C kitsune2-bootstrap-srv | tr -d ' ')" = doorstep-meeting
+          sudo ss -Hlntup | grep kitsune2
+          sudo ss -Hlnu 'sport = :7842' | grep -E '(0\.0\.0\.0|\*|\[::\]):7842'
+          sudo pkill -9 kitsune2; sleep 8
+          curl -fsS --cacert cert.pem --resolve meet.example.org:443:127.0.0.1 https://meet.example.org/health
+      - if: failure()
+        run: sudo journalctl -u doorstep-meeting -n 50 --no-pager

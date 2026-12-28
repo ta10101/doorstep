@@ -55,6 +55,10 @@ Outputs are written under `workdir/`.
 
 The desktop app runs Holochain on the user's own computer, so it needs no server. Linux builds have been tested with two users on one machine; macOS and Windows have not been built yet. See [desktop/README.md](desktop/README.md).
 
+## Your own meeting server
+
+The app uses Holochain's public test server to help computers find each other. Before you invite real users, set up your own: [server/README.md](server/README.md). It takes a small Linux server, a domain name and one command.
+
 ## Edge node deployment
 
 For a clean VPS setup, start with [docs/EDGE_NODE_QUICKSTART.md](docs/EDGE_NODE_QUICKSTART.md).
