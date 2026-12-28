@@ -2,7 +2,9 @@
 
 Doorstep is a Holochain mutual-aid hApp for small neighborhood groups. People post offers and needs on a shared DHT, reply in threads, and coordinate help without a central database.
 
-This repository is intended to be safe to mirror into a fresh private GitHub repo. It should not contain private keys, API tokens, personal SSH settings, or operator-specific hostnames.
+**Status: early test version.** It uses Holochain's public test servers to help computers find each other, and a later release may start a new, empty network.
+
+**What you post is not private.** Everyone on the same network can read posts, names and messages, and copies stay on other people's computers. Do not share addresses, phone numbers or anything sensitive.
 
 ## Stack
 
@@ -38,6 +40,10 @@ npm run build:webhapp
 ```
 
 Outputs are written under `workdir/`.
+
+## Desktop app
+
+The desktop app runs Holochain on the user's own computer, so it needs no server. Linux builds have been tested with two users on one machine; macOS and Windows have not been built yet. See [desktop/README.md](desktop/README.md).
 
 ## Edge node deployment
 
