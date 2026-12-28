@@ -4,6 +4,11 @@ All notable changes to this project are documented here. Coordinator-only zome u
 
 ## [Unreleased]
 
+### Desktop app
+
+- Kangaroo settings for Holochain 0.7.3 (`desktop/kangaroo.config.covenant.ts`).
+- The desktop app opens on the board, shows **Connect as me** in every build, and remembers the nickname.
+
 ### Security — integrity zome change: new DNA hash, new empty network
 
 Existing posts and neighborhoods do not carry over. Everyone in a pilot must install the new build together.

@@ -45,7 +45,9 @@ yarn setup
 yarn dev
 ```
 
-Platform builds (from Kangaroo’s README): `yarn build:linux`, `yarn build:windows`, `yarn build:mac-arm64`, etc.
+Platform builds: `yarn build:linux`, `yarn build:win`, `yarn build:mac-arm64`, `yarn build:mac-x64`. Each one has to run on its own platform.
+
+On Linux the result is an AppImage and a `.deb` in `dist/`. Build in a Linux filesystem, not under `/mnt/c` in WSL. To try two users on one machine, start the app twice with `--profile a` and `--profile b`, and add `--network-seed some-test-name` to both so test posts stay off the real network.
 
 ## Network URLs
 

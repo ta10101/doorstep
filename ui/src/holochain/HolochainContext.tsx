@@ -57,6 +57,8 @@ interface HolochainContextValue {
   appWsUrl: string;
   refreshAppUrlFromDevEnvFile: () => Promise<void>;
   isPublicDemoOnly: boolean;
+  /** Running inside the desktop app, which brings its own conductor and signer. */
+  isDesktopApp: boolean;
   hasDualDemoCredentials: boolean;
   nickname: string;
   setNickname: (nick: string) => void;
@@ -125,10 +127,17 @@ function launcherConnectEligible(): boolean {
 }
 
 function bakedAppWsUrl(): string {
+  const launcherPort = readLauncherEnv()?.APP_INTERFACE_PORT;
+  if (launcherPort) return `ws://localhost:${launcherPort}`;
   const v = import.meta.env.VITE_APP_WS_URL;
   if (typeof v === "string" && v.trim()) return v.trim();
   if (import.meta.env.PROD) return defaultProdAppWsUrl();
   return "";
+}
+
+/** The desktop app has one user, so it remembers the name between launches. */
+function nicknameStorage(): Storage {
+  return launcherConnectEligible() ? localStorage : sessionStorage;
 }
 
 function isPublicDemoOnlySite(): boolean {
@@ -535,10 +544,11 @@ export function HolochainProvider({ children }: { children: React.ReactNode }) {
   const [persona, setPersonaState] = useState<DemoPersona>(() => getDemoPersona());
   const [appWsUrl, setAppWsUrl] = useState<string>(() => bakedAppWsUrl());
   const [nickname, setNicknameState] = useState<string>(() => {
+    const fallback = launcherConnectEligible() ? "" : "demo_guest";
     try {
-      return sessionStorage.getItem(SS_NICK)?.trim() || "demo_guest";
+      return nicknameStorage().getItem(SS_NICK)?.trim() || fallback;
     } catch {
-      return "demo_guest";
+      return fallback;
     }
   });
   const [demoOwnPostsVersion, setDemoOwnPostsVersion] = useState(0);
@@ -658,7 +668,7 @@ export function HolochainProvider({ children }: { children: React.ReactNode }) {
         lastAppSessionRef.current = { url: new URL(url.href), token: [...token] };
         connectKindRef.current = kind;
         try {
-          sessionStorage.setItem(SS_NICK, nick);
+          nicknameStorage().setItem(SS_NICK, nick);
         } catch {
           /* private mode */
         }
@@ -873,7 +883,7 @@ export function HolochainProvider({ children }: { children: React.ReactNode }) {
   const setNickname = useCallback((nick: string) => {
     setNicknameState(nick);
     try {
-      sessionStorage.setItem(SS_NICK, nick);
+      nicknameStorage().setItem(SS_NICK, nick);
     } catch {
       /* private mode */
     }
@@ -903,7 +913,8 @@ export function HolochainProvider({ children }: { children: React.ReactNode }) {
       disconnect,
       appWsUrl,
       refreshAppUrlFromDevEnvFile,
-      isPublicDemoOnly: isPublicDemoOnlySite(),
+      isPublicDemoOnly: isPublicDemoOnlySite() && !launcherConnectEligible(),
+      isDesktopApp: launcherConnectEligible(),
       hasDualDemoCredentials: hasDualDemoCredentials(),
       nickname,
       setNickname,

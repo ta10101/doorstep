@@ -3,9 +3,11 @@ import HomePage from "./pages/HomePage";
 import BoardPage from "./pages/BoardPage";
 import HelpPage from "./pages/HelpPage";
 import OrganizersPage from "./pages/OrganizersPage";
+import { launcherConnectEligible } from "./holochain/HolochainContext";
 
 function normalizeHash(hash: string): string {
-  if (!hash || hash === "#") return "/";
+  // The desktop app opens on the board; the home page introduces the public site.
+  if (!hash || hash === "#") return launcherConnectEligible() ? "/board" : "/";
   if (hash.startsWith("#/")) return hash.slice(1);
   return "/";
 }

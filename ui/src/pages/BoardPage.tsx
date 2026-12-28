@@ -361,6 +361,7 @@ export default function BoardPage() {
     connectDemo,
     connectAsMe,
     connectError,
+    isDesktopApp,
     disconnect,
     hasDualDemoCredentials,
     agentPubKeyB64,
@@ -1727,20 +1728,26 @@ export default function BoardPage() {
                     </Select>
                   </div>
                 )}
-                <div className="flex items-end">
-                  <Button onClick={() => void connectDemo()} disabled={isConnecting}>
-                    {isConnecting
-                      ? "Connecting…"
-                      : isConnected
-                        ? "Already connected"
-                        : "Try demo"}
-                  </Button>
-                </div>
+                {!isDesktopApp && (
+                  <div className="flex items-end">
+                    <Button onClick={() => void connectDemo()} disabled={isConnecting}>
+                      {isConnecting
+                        ? "Connecting…"
+                        : isConnected
+                          ? "Already connected"
+                          : "Try demo"}
+                    </Button>
+                  </div>
+                )}
                 {!isPublicDemoOnly && (
                   <div className="flex items-end">
                     <Button
-                      variant="outline"
-                      onClick={() => void connectAsMe()}
+                      variant={isDesktopApp ? "default" : "outline"}
+                      onClick={() =>
+                        void connectAsMe().catch((error: unknown) =>
+                          toast.error(error instanceof Error ? error.message : String(error)),
+                        )
+                      }
                       disabled={isConnecting}
                     >
                       {isConnected ? "Already connected" : "Connect as me"}
