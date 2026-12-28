@@ -1,0 +1,129 @@
+# Runs Doorstep on a Linux machine and on a Mac at the same time, in two different places on the
+# internet, and checks that each one gets the other's post. The Linux app is built here. The Mac
+# app is the finished file from a "Build Mac app" run, because Macs are scarce on GitHub.
+# Start it by hand: Actions > Test two computers > Run workflow.
+name: Test two computers
+on:
+  workflow_dispatch:
+    inputs:
+      mac_run:
+        description: Number of the "Build Mac app" run with the Intel Mac app (the last part of its address)
+        required: true
+  push: # only while this test is being made
+    branches: [two-computers]
+
+permissions:
+  contents: read
+  actions: read # to get the Mac app and to see when the Mac starts
+
+env:
+  KANGAROO_COMMIT: 11367c77c3d85c3cf6c0677a720c30c2435b049d # branch main-0.7
+  SEED: ci-two-${{ github.run_id }}-${{ github.run_attempt }}
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: doorstep
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: holochain/kangaroo-electron
+          ref: ${{ env.KANGAROO_COMMIT }}
+          path: kangaroo
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: yarn
+          cache-dependency-path: kangaroo/yarn.lock
+      - name: Build
+        working-directory: kangaroo
+        run: |
+          cp ../doorstep/desktop/covenant.webhapp pouch/
+          cp ../doorstep/desktop/kangaroo.config.covenant.ts kangaroo.config.ts
+          yarn install --frozen-lockfile
+          yarn fetch:binaries
+          yarn build
+          yarn electron-builder --linux deb --publish never
+          sha256sum dist/*.deb
+      - uses: actions/upload-artifact@v7
+        with:
+          name: doorstep-linux
+          path: kangaroo/dist/*.deb
+          if-no-files-found: error
+
+  mac:
+    needs: build-linux
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: doorstep-mac-x64
+          path: dmg
+          run-id: ${{ inputs.mac_run || '52368662994' }}
+          github-token: ${{ github.token }}
+      - name: Install
+        run: |
+          shasum -a 256 dmg/*.dmg
+          hdiutil attach dmg/*.dmg -mountpoint /tmp/doorstep -nobrowse -quiet
+          cp -R /tmp/doorstep/Doorstep.app /Applications/
+          hdiutil detach /tmp/doorstep -quiet
+      - name: Use the app together with the Linux machine
+        run: node desktop/try-app.mjs /Applications/Doorstep.app/Contents/MacOS/Doorstep --seed "$SEED" --me mac --other linux
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: try-mac
+          path: try-output
+
+  linux:
+    needs: build-linux
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: doorstep-linux
+          path: deb
+      - name: Install
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy ./deb/*.deb xvfb
+      - name: Wait until the Mac has started
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in $(seq 1 240); do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" \
+              -q '.jobs[] | select(.name == "mac") | .status' || true)
+            case "$state" in
+              in_progress) echo "the Mac has started"; exit 0 ;;
+              completed) echo "the Mac stopped before the test began"; exit 1 ;;
+            esac
+            sleep 15
+          done
+          echo "GitHub had no Mac free within an hour"; exit 1
+      - name: Use the app together with the Mac
+        run: xvfb-run -a node desktop/try-app.mjs /opt/Doorstep/org.ta10101.doorstep --seed "$SEED" --me linux --other mac
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: try-linux
+          path: try-output

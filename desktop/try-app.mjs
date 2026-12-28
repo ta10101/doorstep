@@ -151,7 +151,7 @@ async function main() {
         return text().includes("Post from ${other}")`),
     );
     await screenshot("other");
-    await sleep(45_000); // stay online so the other computer gets ours too
+    await sleep(90_000); // stay online so the other computer gets ours too
   }
 
   app.kill();
