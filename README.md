@@ -4,7 +4,17 @@ Doorstep is a Holochain mutual-aid hApp for small neighborhood groups. People po
 
 **Status: early test version.** It uses Holochain's public test servers to help computers find each other, and a later release may start a new, empty network.
 
-**What you post is not private.** Everyone on the same network can read posts, names and messages, and copies stay on other people's computers. Do not share addresses, phone numbers or anything sensitive.
+**What you post is not private.** Everyone on the same network can read posts and messages, and copies stay on other people's computers. Do not share addresses, phone numbers or anything sensitive.
+
+## Screenshots
+
+The neighbors and posts in these pictures are invented.
+
+![The board with an urgent request for a ride, marked as accepted](docs/screenshots/board.png)
+
+![Two offers from a neighbor: homework help and tools to borrow](docs/screenshots/offers.png)
+
+<img src="docs/screenshots/messages.png" width="420" alt="The message thread on the ride request, with a reply from a neighbor">
 
 ## Stack
 
