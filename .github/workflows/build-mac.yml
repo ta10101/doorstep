@@ -26,7 +26,8 @@ jobs:
           ${{ fromJSON(inputs.chips == 'intel' && '[{"arch":"x64","runner":"macos-15-intel"}]'
           || inputs.chips == 'apple' && '[{"arch":"arm64","runner":"macos-latest"}]'
           || '[{"arch":"arm64","other":"x64","runner":"macos-latest"},{"arch":"x64","other":"arm64","runner":"macos-15-intel"}]') }}
-    runs-on: ${{ matrix.runner }}
+    # Always an Intel Mac, also for Apple chips: GitHub often has no Apple chip machines free.
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
@@ -53,13 +54,33 @@ jobs:
           cp ../doorstep/desktop/kangaroo.config.covenant.ts kangaroo.config.ts
           # No Apple certificate: sign ad hoc, or macOS calls the downloaded app damaged.
           perl -0pi -e 's/^mac:\n/mac:\n  identity: "-"\n  hardenedRuntime: false\n/m' templates/electron-builder-template.yml
-          yarn install --frozen-lockfile
+          # Get the parts for the chip we build for, not for the machine we build on.
+          yarn install --frozen-lockfile --ignore-platform
+          perl -pi -e "s/process\.arch/'${{ matrix.arch }}'/g" scripts/fetch-binaries.js
           yarn fetch:binaries
           yarn build
+          # The build itself uses the helper for this machine; the app must only have its own.
+          find node_modules/@holochain -maxdepth 1 -name 'hc-spin-rust-utils-*' ! -name '*-darwin-${{ matrix.arch }}' -exec rm -r {} +
           # Without "never", electron-builder tries to publish a release when it runs on GitHub.
           yarn electron-builder --mac dmg --${{ matrix.arch }} --publish never
           ls -la dist
           shasum -a 256 dist/*.dmg
+      - name: Check that everything in the app is for this chip
+        working-directory: kangaroo
+        run: |
+          want=${{ matrix.arch == 'x64' && 'x86_64' || 'arm64' }}
+          hdiutil attach dist/*.dmg -mountpoint /tmp/doorstep -nobrowse -quiet
+          codesign --verify --deep --strict --verbose=2 /tmp/doorstep/Doorstep.app
+          n=0; bad=0
+          while IFS= read -r -d '' f; do
+            file -b "$f" | grep -q Mach-O || continue
+            n=$((n+1)); archs=$(lipo -archs "$f")
+            case " $archs " in *" $want "*) ;; *) echo "wrong chip ($archs): $f"; bad=1;; esac
+            case "$f" in */bins/*|*hc-spin*|*/MacOS/Doorstep) echo "$archs: $f";; esac
+          done < <(find /tmp/doorstep/Doorstep.app -type f -not -path '*/prebuilds/*' -print0)
+          hdiutil detach /tmp/doorstep -quiet
+          echo "$n programs checked"
+          test "$n" -gt 5 && test "$bad" = 0
       - uses: actions/upload-artifact@v7
         with:
           name: doorstep-mac-${{ matrix.arch }}
