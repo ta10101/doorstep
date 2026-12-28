@@ -1,7 +1,14 @@
-# Builds the Mac app for both chip types, then starts each one on a Mac of its own and checks
-# that the two find each other. Start it by hand: Actions > Build Mac app > Run workflow.
+# Builds the Mac app for both chip types, then starts each one on a Mac of its own. With
+# "both" it also checks that the two find each other. Start it by hand: Actions > Build Mac app > Run workflow.
 name: Build Mac app
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      chips:
+        description: Which Macs to build for. GitHub can be short of Apple chip machines.
+        type: choice
+        options: [both, apple, intel]
+        default: both
 
 permissions:
   contents: read
@@ -11,12 +18,14 @@ env:
 
 jobs:
   build:
+    name: build (${{ matrix.arch }})
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { arch: arm64, runner: macos-15 }
-          - { arch: x64, runner: macos-15-intel }
+        include: >-
+          ${{ fromJSON(inputs.chips == 'intel' && '[{"arch":"x64","runner":"macos-15-intel"}]'
+          || inputs.chips == 'apple' && '[{"arch":"arm64","runner":"macos-latest"}]'
+          || '[{"arch":"arm64","other":"x64","runner":"macos-latest"},{"arch":"x64","other":"arm64","runner":"macos-15-intel"}]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
@@ -58,13 +67,15 @@ jobs:
           if-no-files-found: error
 
   try:
+    name: try (${{ matrix.arch }})
     needs: build
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { arch: arm64, other: x64, runner: macos-15 }
-          - { arch: x64, other: arm64, runner: macos-15-intel }
+        include: >-
+          ${{ fromJSON(inputs.chips == 'intel' && '[{"arch":"x64","runner":"macos-15-intel"}]'
+          || inputs.chips == 'apple' && '[{"arch":"arm64","runner":"macos-latest"}]'
+          || '[{"arch":"arm64","other":"x64","runner":"macos-latest"},{"arch":"x64","other":"arm64","runner":"macos-15-intel"}]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     steps:
@@ -88,7 +99,8 @@ jobs:
       - name: Use the app
         run: >
           node desktop/try-app.mjs /Applications/Doorstep.app/Contents/MacOS/Doorstep
-          --seed "ci-${{ github.run_id }}-${{ github.run_attempt }}" --me ${{ matrix.arch }} --other ${{ matrix.other }}
+          --seed "ci-${{ github.run_id }}-${{ github.run_attempt }}" --me ${{ matrix.arch }}
+          ${{ matrix.other && format('--other {0}', matrix.other) || '' }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
