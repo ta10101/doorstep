@@ -1,5 +1,5 @@
 import { decodeHashFromBase64, encodeHashToBase64 } from "@holochain/client";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Accordion,
   AccordionContent,
@@ -62,6 +62,7 @@ import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { Textarea } from "../components/ui/textarea";
 import { useHolochain } from "../holochain/HolochainContext";
 import { useAttestations } from "../holochain/useAttestations";
+import { useAutoRefresh } from "../holochain/useAutoRefresh";
 import { useNeighborhoods } from "../holochain/useNeighborhoods";
 import { usePosts } from "../holochain/usePosts";
 import { useResponses } from "../holochain/useResponses";
@@ -446,6 +447,7 @@ export default function BoardPage() {
     join_code: "",
   });
   const [joinCode, setJoinCode] = useState("");
+  const [dialogBusy, setDialogBusy] = useState(false);
   const [attestationForm, setAttestationForm] =
     useState<CreateAttestationInput>(defaultAttestationForm);
   const [locationLoading, setLocationLoading] = useState(false);
@@ -550,15 +552,18 @@ export default function BoardPage() {
     }));
   }, [selectedNeighborhood, selectedNeighborhoodRoot, selectedTemplate]);
 
+  const loadResponses = useCallback(async () => {
+    if (!selectedPost) return;
+    const { acceptance, replies } = await getResponsesForPost(selectedPost.root_action_hash);
+    setResponseAcceptance(acceptance);
+    setResponseThread(replies);
+  }, [getResponsesForPost, selectedPost]);
+
   useEffect(() => {
     if (!selectedPost || !responseOpen) return;
-    void getResponsesForPost(selectedPost.root_action_hash).then(
-      ({ acceptance, replies }) => {
-        setResponseAcceptance(acceptance);
-        setResponseThread(replies);
-      },
-    );
-  }, [getResponsesForPost, responseOpen, selectedPost]);
+    void loadResponses();
+  }, [loadResponses, responseOpen, selectedPost]);
+  useAutoRefresh(loadResponses, isConnected && responseOpen);
 
   useEffect(() => {
     if (!selectedPost || !attestationOpen) return;
@@ -827,6 +832,15 @@ export default function BoardPage() {
     [filteredPosts],
   );
 
+  const otherNeedPosts = useMemo(
+    () =>
+      needPosts.filter(
+        (post) =>
+          !urgentPosts.includes(post) && !thisWeekPosts.includes(post) && !post.offer.recurring,
+      ),
+    [needPosts, thisWeekPosts, urgentPosts],
+  );
+
   const recurringPosts = useMemo(
     () =>
       filteredPosts.filter(
@@ -846,6 +860,26 @@ export default function BoardPage() {
         ),
     [filteredPosts],
   );
+
+  /** Runs a dialog's action once at a time and shows why it failed instead of doing nothing. */
+  const submitDialog = async (action: () => Promise<void>) => {
+    if (dialogBusy) return;
+    setDialogBusy(true);
+    try {
+      await action();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      toast.error(
+        message.includes("join code not found")
+          ? "No neighborhood with that code yet. Check the code. If you just connected, wait a minute and try again."
+          : message.includes("join code already exists")
+            ? "That join code is already in use. Choose another one."
+            : message,
+      );
+    } finally {
+      setDialogBusy(false);
+    }
+  };
 
   const submitCreate = async () => {
     await createPost({
@@ -1360,8 +1394,12 @@ export default function BoardPage() {
                       </div>
                       <Button
                         className="w-full"
-                        disabled={!neighborhoodForm.name.trim() || !neighborhoodForm.area.trim()}
-                        onClick={() => void submitCreateNeighborhood()}
+                        disabled={
+                          dialogBusy ||
+                          !neighborhoodForm.name.trim() ||
+                          !neighborhoodForm.area.trim()
+                        }
+                        onClick={() => void submitDialog(submitCreateNeighborhood)}
                       >
                         Create neighborhood
                       </Button>
@@ -1389,10 +1427,10 @@ export default function BoardPage() {
                       </div>
                       <Button
                         className="w-full"
-                        disabled={!joinCode.trim()}
-                        onClick={() => void submitJoinNeighborhood()}
+                        disabled={dialogBusy || !joinCode.trim()}
+                        onClick={() => void submitDialog(submitJoinNeighborhood)}
                       >
-                        Join neighborhood
+                        {dialogBusy ? "Looking for the neighborhood…" : "Join neighborhood"}
                       </Button>
                     </div>
                   </DialogContent>
@@ -1662,8 +1700,8 @@ export default function BoardPage() {
                         </Button>
                         <Button
                           className="flex-1"
-                          onClick={() => void submitCreate()}
-                          disabled={!createForm.title.trim()}
+                          onClick={() => void submitDialog(submitCreate)}
+                          disabled={dialogBusy || !createForm.title.trim()}
                         >
                           Post
                         </Button>
@@ -2079,6 +2117,7 @@ export default function BoardPage() {
             <div className="space-y-10">
               {renderSection("Urgent needs", "Posts that need quick attention right now.", urgentPosts)}
               {renderSection("This week", "Time-bound asks and offers to handle soon.", thisWeekPosts)}
+              {renderSection("Need help", "Neighbors asking for a hand, with no rush.", otherNeedPosts)}
               {renderSection("Recurring", "Weekly rides, shared tools, tutoring, and other ongoing coordination.", recurringPosts)}
               {renderSection("Offer help", "Neighbors offering tools, rides, time, or skills.", offerPosts)}
               {renderSection("Finished / helped", "Completed posts and visible follow-through.", finishedPosts)}

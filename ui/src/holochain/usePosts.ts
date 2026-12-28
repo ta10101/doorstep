@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useHolochain } from "./HolochainContext";
+import { useAutoRefresh } from "./useAutoRefresh";
 import {
   type CreatePostInput,
   type OfferQueryInput,
@@ -14,6 +15,22 @@ export function usePosts(neighborhoodRootHash?: Uint8Array | null) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const latestFetch = useRef(0);
+
+  /** Only the newest request may update the board, so a slow one can't bring back old posts. */
+  const fetchPosts = useCallback(async () => {
+    const id = ++latestFetch.current;
+    const query: OfferQueryInput = {
+      neighborhood_root_hash: neighborhoodRootHash ?? null,
+    };
+    const next = await callZome<OfferSummary[]>("list_offer_summaries_all_scoped", query);
+    if (id === latestFetch.current) {
+      setPosts(next);
+      setError(null);
+    }
+    return next;
+  }, [callZome, neighborhoodRootHash]);
+
   const getAllPosts = useCallback(async () => {
     if (!isConnected) {
       setPosts([]);
@@ -22,12 +39,7 @@ export function usePosts(neighborhoodRootHash?: Uint8Array | null) {
     setLoading(true);
     setError(null);
     try {
-      const query: OfferQueryInput = {
-        neighborhood_root_hash: neighborhoodRootHash ?? null,
-      };
-      const next = await callZome<OfferSummary[]>("list_offer_summaries_all_scoped", query);
-      setPosts(next);
-      return next;
+      return await fetchPosts();
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       setError(message);
@@ -35,7 +47,9 @@ export function usePosts(neighborhoodRootHash?: Uint8Array | null) {
     } finally {
       setLoading(false);
     }
-  }, [callZome, isConnected, neighborhoodRootHash]);
+  }, [fetchPosts, isConnected]);
+
+  useAutoRefresh(fetchPosts, isConnected);
 
   const getPost = useCallback(
     async (hash: Uint8Array) =>

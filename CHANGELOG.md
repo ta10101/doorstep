@@ -9,6 +9,13 @@ All notable changes to this project are documented here. Coordinator-only zome u
 - Kangaroo settings for Holochain 0.7.3 (`desktop/kangaroo.config.covenant.ts`).
 - The desktop app opens on the board, shows **Connect as me** in every build, and remembers the nickname.
 
+### Board (coordinator and UI only, same DNA hash)
+
+- New posts, neighborhoods and messages appear by themselves within about 10 seconds.
+- The board reads the device's own copy, so it no longer waits for a neighbor who is offline.
+- Overview has a **Need help** section for needs that are not urgent; they were only visible under the tab before.
+- Joining, creating a neighborhood and posting now show why they failed.
+
 ### Security — integrity zome change: new DNA hash, new empty network
 
 Existing posts and neighborhoods do not carry over. Everyone in a pilot must install the new build together.

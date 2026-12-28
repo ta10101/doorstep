@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useHolochain } from "./HolochainContext";
+import { useAutoRefresh } from "./useAutoRefresh";
 import {
   type CategoryPresetSummary,
   type CreateCategoryPresetInput,
@@ -53,6 +54,12 @@ export function useNeighborhoods(selectedNeighborhoodRoot?: Uint8Array | null) {
       throw err;
     }
   }, [callZome, isConnected, selectedNeighborhoodRoot]);
+
+  const autoRefresh = useCallback(async () => {
+    setNeighborhoods(await callZome<NeighborhoodSummary[]>("list_neighborhoods", null));
+    await refreshCategories();
+  }, [callZome, refreshCategories]);
+  useAutoRefresh(autoRefresh, isConnected);
 
   const createNeighborhood = useCallback(
     async (input: CreateNeighborhoodInput) => {

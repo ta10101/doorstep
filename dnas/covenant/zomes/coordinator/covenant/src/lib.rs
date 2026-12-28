@@ -247,16 +247,37 @@ pub struct CoordinatorStats {
     pub hours_oldest_open_need: Option<u64>,
 }
 
+// Every device keeps a full copy of the board, and gossip brings in what others write. So reads
+// use the local copy: asking the network instead makes the whole board wait for a neighbor whose
+// computer happens to be off. Only a join code that is unknown here is looked up on the network.
+
+fn local_path(path: Path) -> ExternResult<TypedPath> {
+    Ok(path
+        .typed(LinkTypes::PathParent)?
+        .with_strategy(GetStrategy::Local))
+}
+
+/// An unreachable network counts as "not found", so it can neither block creating a neighborhood
+/// nor show a technical error to someone joining one.
+fn join_code_links(base: EntryHash) -> ExternResult<Vec<Link>> {
+    let query = LinkQuery::try_new(base, LinkTypes::NeighborhoodJoinCode)?;
+    let local = get_links(query.clone(), GetStrategy::Local)?;
+    if !local.is_empty() {
+        return Ok(local);
+    }
+    Ok(get_links(query, GetStrategy::Network).unwrap_or_default())
+}
+
 fn offers_path() -> ExternResult<TypedPath> {
-    Path::from(OFFERS_PATH).typed(LinkTypes::PathParent)
+    local_path(Path::from(OFFERS_PATH))
 }
 
 fn neighborhoods_path() -> ExternResult<TypedPath> {
-    Path::from(NEIGHBORHOODS_PATH).typed(LinkTypes::PathParent)
+    local_path(Path::from(NEIGHBORHOODS_PATH))
 }
 
 fn neighborhood_join_code_path(join_code: &str) -> ExternResult<TypedPath> {
-    join_code_path(join_code).typed(LinkTypes::PathParent)
+    local_path(join_code_path(join_code))
 }
 
 fn my_link_tag() -> ExternResult<LinkTag> {
@@ -346,14 +367,14 @@ impl OfferState {
 /// Records linked from `base`, oldest first with the hash as tie-break, so every peer that holds
 /// the same data sees the same order.
 fn linked_records(base: ActionHash, link_type: LinkTypes) -> ExternResult<Vec<Record>> {
-    let links = get_links(LinkQuery::try_new(base, link_type)?, GetStrategy::default())?;
+    let links = get_links(LinkQuery::try_new(base, link_type)?, GetStrategy::Local)?;
     let hashes: HashSet<ActionHash> = links
         .into_iter()
         .filter_map(|l| l.target.into_action_hash())
         .collect();
     let mut records = Vec::new();
     for hash in hashes {
-        if let Some(record) = get(hash, GetOptions::network())? {
+        if let Some(record) = get(hash, GetOptions::local())? {
             records.push(record);
         }
     }
@@ -365,7 +386,7 @@ fn linked_records(base: ActionHash, link_type: LinkTypes) -> ExternResult<Vec<Re
 
 /// The offer's own record and whether the poster cancelled it.
 fn get_offer_root(root: ActionHash) -> ExternResult<(Record, OfferOrNeed, bool)> {
-    let Some(Details::Record(details)) = get_details(root, GetOptions::network())? else {
+    let Some(Details::Record(details)) = get_details(root, GetOptions::local())? else {
         return Err(guest_error("offer not found"));
     };
     if !details.deletes.is_empty() {
@@ -459,7 +480,7 @@ fn get_offer_state(root_hash: ActionHash) -> ExternResult<OfferState> {
 fn get_latest_category_record(root: ActionHash) -> ExternResult<Record> {
     let mut current_ah = root;
     loop {
-        let Some(Details::Record(rd)) = get_details(current_ah.clone(), GetOptions::network())? else {
+        let Some(Details::Record(rd)) = get_details(current_ah.clone(), GetOptions::local())? else {
             return Err(wasm_error!(WasmErrorInner::Guest("category not found".into())));
         };
         if rd.updates.is_empty() {
@@ -468,7 +489,7 @@ fn get_latest_category_record(root: ActionHash) -> ExternResult<Record> {
         let mut pick: Option<(Timestamp, ActionHash)> = None;
         for sa in rd.updates.iter() {
             let ah = ActionHash::from(sa.as_hash().clone());
-            let Some(rec) = get(ah.clone(), GetOptions::network())? else {
+            let Some(rec) = get(ah.clone(), GetOptions::local())? else {
                 continue;
             };
             if category_from_record(&rec).is_none() {
@@ -492,7 +513,7 @@ fn get_latest_category_record(root: ActionHash) -> ExternResult<Record> {
 
 fn neighborhood_member_count(neighborhood_root_hash: ActionHash) -> ExternResult<usize> {
     let q = LinkQuery::try_new(neighborhood_root_hash, LinkTypes::NeighborhoodToMembership)?;
-    Ok(get_links(q, GetStrategy::default())?.len())
+    Ok(get_links(q, GetStrategy::Local)?.len())
 }
 
 fn gather_help_interest_authors(offer_root_hash: ActionHash) -> ExternResult<Vec<AgentPubKey>> {
@@ -517,7 +538,7 @@ fn help_interest_summary(offer_root_hash: ActionHash) -> ExternResult<HelpIntere
 
 fn neighborhood_category_count(neighborhood_root_hash: ActionHash) -> ExternResult<usize> {
     let q = LinkQuery::try_new(neighborhood_root_hash, LinkTypes::NeighborhoodToCategory)?;
-    Ok(get_links(q, GetStrategy::default())?.len())
+    Ok(get_links(q, GetStrategy::Local)?.len())
 }
 
 fn neighborhood_organizer_agent(root: ActionHash) -> ExternResult<AgentPubKey> {
@@ -543,7 +564,7 @@ fn gather_category_presets(
         neighborhood_root_hash.clone(),
         LinkTypes::NeighborhoodToCategory,
     )?;
-    let links = get_links(q, GetStrategy::default())?;
+    let links = get_links(q, GetStrategy::Local)?;
     let mut out = Vec::new();
     for l in links {
         let Some(ah) = l.target.into_action_hash() else {
@@ -743,11 +764,7 @@ fn create_neighborhood(input: NeighborhoodInput) -> ExternResult<ActionHash> {
     let join_path = neighborhood_join_code_path(&join_code)?;
     join_path.ensure()?;
     let join_base = join_path.path_entry_hash()?;
-    let existing = get_links(
-        LinkQuery::try_new(join_base.clone(), LinkTypes::NeighborhoodJoinCode)?,
-        GetStrategy::default(),
-    )?;
-    if !existing.is_empty() {
+    if !join_code_links(join_base.clone())?.is_empty() {
         return Err(wasm_error!(WasmErrorInner::Guest(
             "join code already exists".into(),
         )));
@@ -790,17 +807,15 @@ fn create_neighborhood(input: NeighborhoodInput) -> ExternResult<ActionHash> {
 
 #[hdk_extern]
 fn list_neighborhoods(_: ()) -> ExternResult<Vec<NeighborhoodSummary>> {
-    let path = neighborhoods_path()?;
-    path.ensure()?;
-    let base = path.path_entry_hash()?;
+    let base = neighborhoods_path()?.path_entry_hash()?;
     let q = LinkQuery::try_new(base, LinkTypes::AnchorToNeighborhood)?;
-    let links = get_links(q, GetStrategy::default())?;
+    let links = get_links(q, GetStrategy::Local)?;
     let mut out = Vec::new();
     for l in links {
         let Some(ah) = l.target.into_action_hash() else {
             continue;
         };
-        let Some(rec) = get(ah.clone(), GetOptions::network())? else {
+        let Some(rec) = get(ah.clone(), GetOptions::local())? else {
             continue;
         };
         let Some(neighborhood) = neighborhood_from_record(&rec) else {
@@ -827,12 +842,7 @@ fn list_neighborhoods(_: ()) -> ExternResult<Vec<NeighborhoodSummary>> {
 fn join_neighborhood_by_code(input: JoinNeighborhoodInput) -> ExternResult<ActionHash> {
     let code = normalize_join_code(&input.join_code);
     let join_path = neighborhood_join_code_path(&code)?;
-    join_path.ensure()?;
-    let base = join_path.path_entry_hash()?;
-    let links = get_links(
-        LinkQuery::try_new(base, LinkTypes::NeighborhoodJoinCode)?,
-        GetStrategy::default(),
-    )?;
+    let links = join_code_links(join_path.path_entry_hash()?)?;
     let Some(first) = links.first() else {
         return Err(wasm_error!(WasmErrorInner::Guest(
             "join code not found".into(),
@@ -933,11 +943,9 @@ fn gather_offer_summaries(
     region_filter: Option<String>,
     neighborhood_root_hash: Option<ActionHash>,
 ) -> ExternResult<Vec<OfferSummary>> {
-    let path = offers_path()?;
-    path.ensure()?;
-    let base = path.path_entry_hash()?;
+    let base = offers_path()?.path_entry_hash()?;
     let q = LinkQuery::try_new(base, LinkTypes::AnchorToOffer)?;
-    let links = get_links(q, GetStrategy::default())?;
+    let links = get_links(q, GetStrategy::Local)?;
     let roots: HashSet<ActionHash> = links
         .into_iter()
         .filter_map(|l| l.target.into_action_hash())
