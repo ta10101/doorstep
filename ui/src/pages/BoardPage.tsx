@@ -65,6 +65,7 @@ import { useAttestations } from "../holochain/useAttestations";
 import { useAutoRefresh } from "../holochain/useAutoRefresh";
 import { useNeighborhoods } from "../holochain/useNeighborhoods";
 import { usePosts } from "../holochain/usePosts";
+import { useNicknames } from "../holochain/useNicknames";
 import { useResponses } from "../holochain/useResponses";
 import {
   type AcceptanceSummary,
@@ -182,12 +183,6 @@ function timeAgo(ts: number): string {
   if (diffHours < 24) return `${diffHours}h ago`;
   const diffDays = Math.floor(diffHours / 24);
   return `${diffDays}d ago`;
-}
-
-function authorLabel(post: OfferSummary): string {
-  if (!post.author) return "Neighbor";
-  const b64 = encodeHashToBase64(post.author);
-  return b64.length > 10 ? `${b64.slice(0, 6)}…${b64.slice(-4)}` : b64;
 }
 
 function averageStarsLabel(post: OfferSummary): string {
@@ -438,6 +433,13 @@ export default function BoardPage() {
   const [responseThread, setResponseThread] = useState<ThreadReplySummary[]>([]);
   const [responseAcceptance, setResponseAcceptance] =
     useState<AcceptanceSummary | null>(null);
+  const personName = useNicknames([
+    ...posts.flatMap((post) => [post.author, post.acceptor]),
+    ...responseThread.map((reply) => reply.author),
+    responseAcceptance?.acceptor,
+  ]);
+  const isMe = (agent?: Uint8Array | null) =>
+    !!agent && encodeHashToBase64(agent) === agentPubKeyB64;
   const [attestationCount, setAttestationCount] = useState<number | null>(null);
   const [createForm, setCreateForm] = useState<CreatePostInput>(defaultCreateForm);
   const [neighborhoodForm, setNeighborhoodForm] = useState({
@@ -1174,7 +1176,12 @@ export default function BoardPage() {
                 <AccordionTrigger className="w-full rounded-2xl border bg-muted/20 px-4 py-3 text-left text-sm text-muted-foreground hover:no-underline">
                   <div className="flex w-full items-center justify-between gap-4">
                     <div className="flex flex-wrap items-center gap-3">
-                      <span>{mine ? `${nickname} (you)` : authorLabel(post)}</span>
+                      <span
+                        className="font-medium text-foreground"
+                        title={post.author ? encodeHashToBase64(post.author) : undefined}
+                      >
+                        {mine ? `${nickname} (you)` : personName(post.author)}
+                      </span>
                       <span>{timeAgo(post.offer.created_ts)}</span>
                       <span>{averageStarsLabel(post)}</span>
                     </div>
@@ -1721,7 +1728,11 @@ export default function BoardPage() {
                     value={nickname}
                     onChange={(e) => setNickname(e.target.value)}
                     placeholder="Name neighbors see"
+                    maxLength={40}
                   />
+                  <p className="text-xs text-muted-foreground">
+                    Everyone on the network can see this name.
+                  </p>
                 </div>
                 <div className="space-y-2">
                   <Label>Neighborhood</Label>
@@ -2225,8 +2236,10 @@ export default function BoardPage() {
                 : "Open the thread to message about a specific post."}
               {responseAcceptance && (
                 <div className="mt-2 text-xs">
-                  A neighbor has already picked this up. Keep the conversation here
-                  so the help stays attached to the post.
+                  {isMe(responseAcceptance.acceptor)
+                    ? "You have picked this up."
+                    : `${personName(responseAcceptance.acceptor)} has already picked this up.`}{" "}
+                  Keep the conversation here so the help stays attached to the post.
                 </div>
               )}
             </div>
@@ -2255,6 +2268,7 @@ export default function BoardPage() {
                     >
                       <p className="text-sm">{reply.body}</p>
                       <p className="mt-2 text-xs text-muted-foreground">
+                        {isMe(reply.author) ? "You" : personName(reply.author)} ·{" "}
                         {timeAgo(reply.created_ts)}
                       </p>
                     </div>

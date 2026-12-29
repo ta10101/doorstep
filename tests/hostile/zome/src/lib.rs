@@ -36,6 +36,7 @@ fn link_type(name: &str) -> ExternResult<LinkTypes> {
         "OfferToAcceptance" => LinkTypes::OfferToAcceptance,
         "OfferToAttestation" => LinkTypes::OfferToAttestation,
         "OfferToThreadReply" => LinkTypes::OfferToThreadReply,
+        "PathParent" => LinkTypes::PathParent,
         _ => return Err(wasm_error!(WasmErrorInner::Guest(format!("unmapped link type {name}")))),
     })
 }

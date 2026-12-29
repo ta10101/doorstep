@@ -284,6 +284,50 @@ fn my_link_tag() -> ExternResult<LinkTag> {
     Ok(agent_link_tag(&agent_info()?.agent_initial_pubkey))
 }
 
+/// A nickname is a link from an agent's key to itself, with the name in the tag. `PathParent` is the
+/// only link type validation allows there, and adding one would change the DNA hash and split the
+/// network. Validation does not check the tag, so everything is checked when it is read.
+const NICKNAME_TAG: &[u8] = b"nickname:";
+const NICKNAME_MAX_CHARS: usize = 40;
+
+/// Characters that are invisible or change the reading direction can make one name look like another.
+fn is_invisible(c: char) -> bool {
+    c.is_control()
+        || matches!(c,
+            '\u{ad}' | '\u{61c}' | '\u{115f}' | '\u{1160}' | '\u{180e}' | '\u{200b}'..='\u{200f}'
+            | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{3164}' | '\u{feff}'
+            | '\u{ffa0}' | '\u{fff9}'..='\u{fffb}' | '\u{e0000}'..='\u{e007f}')
+}
+
+fn clean_nickname(raw: &str) -> String {
+    let visible: String = raw
+        .chars()
+        .filter(|c| c.is_whitespace() || !is_invisible(*c))
+        .collect();
+    let words = visible.split_whitespace().collect::<Vec<_>>().join(" ");
+    let short: String = words.chars().take(NICKNAME_MAX_CHARS).collect();
+    short.trim_end().to_string()
+}
+
+/// The names an agent gave itself, newest last. Anyone can link to someone else's key, so links by
+/// others are left out.
+fn nickname_links(agent: &AgentPubKey) -> ExternResult<Vec<Link>> {
+    let query = LinkQuery::try_new(agent.clone(), LinkTypes::PathParent)?
+        .tag_prefix(LinkTag::new(NICKNAME_TAG));
+    let mut links = get_links(query, GetStrategy::Local)?;
+    links.retain(|l| &l.author == agent);
+    links.sort_by(|a, b| {
+        (a.timestamp, &a.create_link_hash).cmp(&(b.timestamp, &b.create_link_hash))
+    });
+    Ok(links)
+}
+
+fn nickname_from_links(links: &[Link]) -> Option<String> {
+    let name = links.last()?.tag.0.strip_prefix(NICKNAME_TAG)?;
+    let name = clean_nickname(std::str::from_utf8(name).ok()?);
+    (!name.is_empty()).then_some(name)
+}
+
 fn now_secs() -> ExternResult<i64> {
     Ok(sys_time()?.as_seconds_and_nanos().0)
 }
@@ -746,6 +790,35 @@ fn thread_reply_acceptance(state: &OfferState) -> ExternResult<Option<ActionHash
 #[hdk_extern]
 fn init(_: ()) -> ExternResult<InitCallbackResult> {
     Ok(InitCallbackResult::Pass)
+}
+
+/// Shares the name neighbors see. Does nothing if it is already the current one.
+#[hdk_extern]
+fn set_nickname(name: String) -> ExternResult<()> {
+    let name = clean_nickname(&name);
+    if name.is_empty() {
+        return Err(guest_error("type a nickname first"));
+    }
+    let me = agent_info()?.agent_initial_pubkey;
+    let old = nickname_links(&me)?;
+    if nickname_from_links(&old).as_ref() == Some(&name) {
+        return Ok(());
+    }
+    let tag = LinkTag::new([NICKNAME_TAG, name.as_bytes()].concat());
+    create_link(me.clone(), me, LinkTypes::PathParent, tag)?;
+    for link in old {
+        delete_link(link.create_link_hash, GetOptions::local())?;
+    }
+    Ok(())
+}
+
+/// One answer per agent, in the same order. `None` for someone who has not shared a name.
+#[hdk_extern]
+fn get_nicknames(agents: Vec<AgentPubKey>) -> ExternResult<Vec<Option<String>>> {
+    agents
+        .iter()
+        .map(|agent| Ok(nickname_from_links(&nickname_links(agent)?)))
+        .collect()
 }
 
 #[hdk_extern]

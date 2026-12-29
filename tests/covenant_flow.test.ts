@@ -216,6 +216,32 @@ test("thread replies: poster only before accept; poster and acceptor after", asy
   });
 });
 
+test("nicknames: neighbors see the newest name, and only names people shared", async () => {
+  await runScenario(async (scenario) => {
+    const players = await playersOnSharedConductor(scenario, 2);
+    const [alice, bob] = await scenario.installSameAppForPlayers(
+      { appBundleSource: happBundle, options: { networkSeed: scenario.networkSeed } },
+      players,
+    );
+    await scenario.shareAllAgents();
+    const aliceCall = getZomeCaller(cellFor(alice), ZOME);
+    const bobCall = getZomeCaller(cellFor(bob), ZOME);
+    const names = () =>
+      bobCall<(string | null)[]>("get_nicknames", [alice.agentPubKey, bob.agentPubKey]);
+
+    expect(await names()).toEqual([null, null]);
+    await aliceCall("set_nickname", "  Åse   from no. 7 ");
+    await pause(settleMs);
+    expect(await names()).toEqual(["Åse from no. 7", null]);
+
+    await aliceCall("set_nickname", "Åse");
+    await aliceCall("set_nickname", "Åse");
+    await pause(settleMs);
+    expect(await names()).toEqual(["Åse", null]);
+    await expect(aliceCall("set_nickname", "   ")).rejects.toThrow(/nickname/);
+  });
+});
+
 test("invalid transition: cancel after commit fails", async () => {
   await runScenario(async (scenario) => {
     const players = await playersOnSharedConductor(scenario, 2);

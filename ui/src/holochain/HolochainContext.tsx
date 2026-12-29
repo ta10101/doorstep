@@ -841,6 +841,19 @@ export function HolochainProvider({ children }: { children: React.ReactNode }) {
     [appWs, applySigningForConnectKind, tearDownLiveConnection],
   );
 
+  // Neighbors see this name, so wait until the user has stopped typing. Not on the demo board:
+  // its visitors share one identity.
+  useEffect(() => {
+    const name = nickname.trim();
+    if (!appWs || !name || connectKindRef.current === "demo") return;
+    const timer = window.setTimeout(() => {
+      callZome("set_nickname", name).catch((error) =>
+        console.warn("[Nicknames] could not be shared", error),
+      );
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [appWs, callZome, nickname]);
+
   const demoOwnPosts = useMemo(
     () => new Set(readSessionStringList(SS_DEMO_OWN_POSTS)),
     [demoOwnPostsVersion],

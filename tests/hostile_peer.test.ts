@@ -163,6 +163,34 @@ test("bad links and undecodable entries cannot break the board", async () => {
   });
 });
 
+test("nobody can name someone else, and trick names are cleaned", async () => {
+  await withPeers(async (alice, bob, mallory) => {
+    const names = (who: Agent) =>
+      who.app<(string | null)[]>("get_nicknames", [alice.key, mallory.key]);
+    const link = (key: Hash, tag: string | number[]) => {
+      const linkable = Uint8Array.from(key);
+      linkable[1] = 0x21; // links address an agent's key as an entry
+      return mallory.raw("raw_link", {
+        base: linkable,
+        target: linkable,
+        link_type: "PathParent",
+        tag: typeof tag === "string" ? [...Buffer.from(tag)] : tag,
+      });
+    };
+
+    await alice.app("set_nickname", "Alice");
+    await settle();
+    await link(alice.key, "nickname:Mallory was here");
+    await link(mallory.key, "nickname:\u202eAl\u200bice\n" + "x".repeat(200));
+    await settle();
+    expect(await names(bob)).toEqual(["Alice", "Alice " + "x".repeat(34)]);
+
+    await link(mallory.key, [...Buffer.from("nickname:"), 0xff, 0xfe]);
+    await settle();
+    expect(await names(bob)).toEqual(["Alice", null]);
+  });
+});
+
 test("join codes, categories and the organizer role belong to the neighborhood's creator", async () => {
   await withPeers(async (alice, bob, mallory) => {
     const hood = await alice.app("create_neighborhood", { name: "Elm", area: "elm", join_code: "elm" });

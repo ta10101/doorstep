@@ -150,6 +150,9 @@ async function main() {
       inPage(`button("All neighborhoods")?.click(); await wait(500);
         return text().includes("Post from ${other}")`),
     );
+    await until(`name of the other user (Tester ${other}) shows`, 60, () =>
+      inPage(`return text().includes("Tester ${other}")`),
+    );
     await screenshot("other");
     await sleep(90_000); // stay online so the other computer gets ours too
   }

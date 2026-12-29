@@ -16,6 +16,7 @@ All notable changes to this project are documented here. Coordinator-only zome u
 
 ### Board (coordinator and UI only, same DNA hash)
 
+- Neighbors see each other's nicknames on posts and messages instead of a shortened ID. Names are not checked: when two people use the same one, both also show the end of their ID. The name is shared when you connect, and everyone on the network can see it.
 - New posts, neighborhoods and messages appear by themselves within about 10 seconds.
 - The board reads the device's own copy, so it no longer waits for a neighbor who is offline.
 - Overview has a **Need help** section for needs that are not urgent; they were only visible under the tab before.
