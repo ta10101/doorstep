@@ -1,0 +1,39 @@
+// Puts Doorstep into a clone of holochain/kangaroo-electron, before `yarn build`.
+//
+//   node desktop/prepare-kangaroo.mjs <kangaroo folder>
+import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const kangaroo = process.argv[2];
+if (!kangaroo) throw new Error("Usage: node desktop/prepare-kangaroo.mjs <kangaroo folder>");
+const here = import.meta.dirname;
+
+copyFileSync(join(here, "covenant.webhapp"), join(kangaroo, "pouch", "covenant.webhapp"));
+copyFileSync(join(here, "kangaroo.config.covenant.ts"), join(kangaroo, "kangaroo.config.ts"));
+
+// Update the zome functions of an existing install each time the app starts.
+const main = join(kangaroo, "src", "main");
+copyFileSync(join(here, "updateFunctions.ts"), join(main, "updateFunctions.ts"));
+writeFileSync(join(main, "blake2b.d.ts"), "declare module '@bitgo/blake2b';\n");
+
+const launch = join(main, "launch.ts");
+let code = readFileSync(launch, "utf8");
+if (!code.includes("updateFunctions")) {
+  for (const [old, extra] of [
+    ["import {\n  HAPP_APP_ID,\n", "  HAPP_PATH,\n"],
+    [
+      "import { HolochainManager } from './holochainManager';\n",
+      "import { updateFunctions } from './updateFunctions';\n",
+    ],
+    [
+      "  await holochainManager.installHappIfNecessary(runOptions.networkSeed);\n",
+      "  await updateFunctions(holochainManager.adminWebsocket, HAPP_APP_ID, HAPP_PATH);\n",
+    ],
+  ]) {
+    if (code.split(old).length !== 2) {
+      throw new Error(`Kangaroo has changed: expected this once in launch.ts:\n${old}`);
+    }
+    code = code.replace(old, old + extra);
+  }
+  writeFileSync(launch, code);
+}

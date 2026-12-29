@@ -32,10 +32,9 @@ yarn setup
 
 ## 3. Point Kangaroo at Covenant
 
-1. Copy **`workdir/covenant.webhapp`** from the Covenant repo into **`pouch/`** here (next to any `.gitkeep`), e.g.  
-   `cp /path/to/Covenant/workdir/covenant.webhapp pouch/`
+1. Copy **`workdir/covenant.webhapp`** over **`desktop/covenant.webhapp`**, and check **`appId`**, **`productName`**, **`version`** and **`bins`** in **`desktop/kangaroo.config.covenant.ts`**.
 
-2. Replace **`kangaroo.config.ts`** in the Kangaroo clone with **`desktop/kangaroo.config.covenant.ts`** from the Covenant repo (copy the file and rename it to `kangaroo.config.ts`), **or** merge: set **`appId`**, **`productName`**, **`version`**, and keep **`bins`** in sync with your Holonix `hc` / Holochain patch if needed.
+2. Run `node desktop/prepare-kangaroo.mjs path/to/covenant-kangaroo` from the Covenant repo. It copies both files into the clone and adds the step that updates existing installs (see below).
 
 3. **`autoUpdates`**: the sample sets **`false`** so the app does not look for upstream Kangaroo releases. Turn on only if you run your own release feed.
 
@@ -49,6 +48,15 @@ Platform builds: `yarn build:linux`, `yarn build:win`, `yarn build:mac-arm64`, `
 
 On Linux the result is an AppImage and a `.deb` in `dist/`. Build in a Linux filesystem, not under `/mnt/c` in WSL. To try two users on one machine, start the app twice with `--profile a` and `--profile b`, and add `--network-seed some-test-name` to both so test posts stay off the real network.
 
+## Update existing installs
+
+People install a new version over the old one. Kangaroo itself only installs the hApp the first time, so `updateFunctions.ts` replaces the zome functions when the app starts and they differ from the ones in the new version. Posts and identity stay.
+
+Two changes still give everyone a new, empty start:
+
+- **The integrity zome.** It decides the network. An app with other integrity code leaves the old functions alone.
+- **The first or second number of `version`.** Kangaroo keeps data in a folder per version line, so 0.1.0 to 0.1.1 keeps the data and 0.2.0 does not.
+
 ## Build the Mac app on GitHub
 
 No Mac needed: **Actions > Build Mac app > Run workflow**. It builds a `.dmg` for Apple chips and one for Intel, then installs each on a Mac of its own and runs `try-app.mjs`. The files are under *Artifacts* on the run's page. GitHub is often short of Macs; if a job is cancelled while waiting, choose **Re-run failed jobs**, or build for one chip type at a time.
@@ -59,7 +67,7 @@ The app has no Apple certificate. On first start macOS refuses to open it; the u
 
 ## Test two computers
 
-**Actions > Test two computers > Run workflow** runs the app on a Linux machine and an Intel Mac at the same time and checks that each gets the other's post. It asks for the number of the *Build Mac app* run whose Mac app to use. Run it before each new version.
+**Actions > Test two computers > Run workflow** runs the app on a Linux machine and an Intel Mac at the same time and checks that each gets the other's post. It asks for the number of the *Build Mac app* run whose Mac app to use. Run it before each new version. To test an update as well, also give the numbers of older runs: each computer then starts with the older app and continues with the new one on the same data.
 
 ## Network URLs
 

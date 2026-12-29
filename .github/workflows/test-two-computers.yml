@@ -1,6 +1,8 @@
 # Runs Doorstep on a Linux machine and on a Mac at the same time, in two different places on the
 # internet, and checks that each one gets the other's post. The Linux app is built here. The Mac
 # app is the finished file from a "Build Mac app" run, because Macs are scarce on GitHub.
+# With the numbers of older runs, each computer first uses that older app and then the new one on the
+# same data, like someone who installs an update.
 # Start it by hand: Actions > Test two computers > Run workflow.
 name: Test two computers
 on:
@@ -9,6 +11,10 @@ on:
       mac_run:
         description: Number of the "Build Mac app" run with the Intel Mac app (the last part of its address)
         required: true
+      old_mac_run:
+        description: "Test updating: number of an older Build Mac app run, to start from on the Mac"
+      old_linux_run:
+        description: "Test updating: number of an older Test two computers run, to start from on Linux"
 
 permissions:
   contents: read
@@ -41,8 +47,7 @@ jobs:
       - name: Build
         working-directory: kangaroo
         run: |
-          cp ../doorstep/desktop/covenant.webhapp pouch/
-          cp ../doorstep/desktop/kangaroo.config.covenant.ts kangaroo.config.ts
+          node ../doorstep/desktop/prepare-kangaroo.mjs .
           yarn install --frozen-lockfile
           yarn fetch:binaries
           yarn build
@@ -71,14 +76,27 @@ jobs:
           path: dmg
           run-id: ${{ inputs.mac_run }}
           github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v8
+        if: inputs.old_mac_run
+        with:
+          name: doorstep-mac-x64
+          path: old
+          run-id: ${{ inputs.old_mac_run }}
+          github-token: ${{ github.token }}
       - name: Install
         run: |
-          shasum -a 256 dmg/*.dmg
-          hdiutil attach dmg/*.dmg -mountpoint /tmp/doorstep -nobrowse -quiet
-          cp -R /tmp/doorstep/Doorstep.app /Applications/
-          hdiutil detach /tmp/doorstep -quiet
+          mkdir -p /tmp/old
+          for part in dmg:/Applications old:/tmp/old; do
+            file=$(ls "${part%%:*}"/*.dmg 2>/dev/null) || continue
+            shasum -a 256 "$file"
+            hdiutil attach "$file" -mountpoint /tmp/doorstep -nobrowse -quiet
+            cp -R /tmp/doorstep/Doorstep.app "${part#*:}/"
+            hdiutil detach /tmp/doorstep -quiet
+          done
       - name: Use the app together with the Linux machine
-        run: node desktop/try-app.mjs /Applications/Doorstep.app/Contents/MacOS/Doorstep --seed "$SEED" --me mac --other linux
+        run: >-
+          node desktop/try-app.mjs /Applications/Doorstep.app/Contents/MacOS/Doorstep --seed "$SEED" --me mac --other linux
+          ${{ inputs.old_mac_run && '--old /tmp/old/Doorstep.app/Contents/MacOS/Doorstep' || '' }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -100,10 +118,18 @@ jobs:
         with:
           name: doorstep-linux
           path: deb
+      - uses: actions/download-artifact@v8
+        if: inputs.old_linux_run
+        with:
+          name: doorstep-linux
+          path: old
+          run-id: ${{ inputs.old_linux_run }}
+          github-token: ${{ github.token }}
       - name: Install
         run: |
           sudo apt-get update -q
           sudo apt-get install -qy ./deb/*.deb xvfb
+          if ls old/*.deb; then dpkg-deb -x old/*.deb /tmp/old; fi
       - name: Wait until the Mac has started
         env:
           GH_TOKEN: ${{ github.token }}
@@ -119,7 +145,9 @@ jobs:
           done
           echo "GitHub had no Mac free within an hour"; exit 1
       - name: Use the app together with the Mac
-        run: xvfb-run -a node desktop/try-app.mjs /opt/Doorstep/org.ta10101.doorstep --seed "$SEED" --me linux --other mac
+        run: >-
+          xvfb-run -a node desktop/try-app.mjs /opt/Doorstep/org.ta10101.doorstep --seed "$SEED" --me linux --other mac
+          ${{ inputs.old_linux_run && '--old /tmp/old/opt/Doorstep/org.ta10101.doorstep' || '' }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:

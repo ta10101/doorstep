@@ -1,23 +1,31 @@
 // Uses the built desktop app like a new user would: set up, connect, create a neighborhood, post,
 // restart, and find it all again. With --other it also waits for the post of a second computer
-// that runs this script at the same time with the same --seed.
+// that runs this script at the same time with the same --seed. With --old it does the first part in
+// an older version of the app, and checks that the new one takes over its data and updates it.
 //
 //   node desktop/try-app.mjs <app executable> --seed <name> --me <name> [--other <name>]
+//     [--old <executable of an older version>]
 import { spawn } from "node:child_process";
 import { createWriteStream, mkdirSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { seed: { type: "string" }, me: { type: "string" }, other: { type: "string" } },
+  options: {
+    seed: { type: "string" },
+    me: { type: "string" },
+    other: { type: "string" },
+    old: { type: "string" },
+  },
 });
 const [executable] = positionals;
-const { seed, me, other } = values;
+const { seed, me, other, old } = values;
 if (!executable || !seed || !me) throw new Error("Usage: see the top of this file");
 
 const OUT = "try-output";
 mkdirSync(OUT, { recursive: true });
 const log = createWriteStream(`${OUT}/app.log`);
+let output = "";
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Repeats `check` until it returns something truthy. Errors count as "not yet". */
@@ -95,14 +103,16 @@ async function screenshot(name) {
   writeFileSync(`${OUT}/${name}.png`, Buffer.from(png, "base64"));
 }
 
-async function start() {
+async function start(program = executable) {
+  output = "";
   const app = spawn(
-    executable,
+    program,
     ["--profile", "try", "--network-seed", seed, "--print-holochain-logs"],
     { stdio: ["ignore", "pipe", "pipe"] },
   );
   app.stdout.pipe(log, { end: false });
   app.stderr.pipe(log, { end: false });
+  app.stdout.on("data", (data) => (output += data));
   app.exited = new Promise((resolve) => app.once("exit", resolve));
   process.once("exit", () => app.kill());
   await sleep(4000);
@@ -119,8 +129,24 @@ const connect = () =>
       return /CONNECTION\\s+Connected/.test(text())`),
   );
 
+/** Closes the app and opens the given version on the same data. */
+async function restart(app, what) {
+  app.kill();
+  await Promise.race([app.exited, sleep(15_000)]);
+  app = await start();
+  await until(`board opens after ${what}`, 90, boardIsOpen);
+  await connect();
+  await until(`own post survived ${what}`, 30, () =>
+    inPage(`button("All neighborhoods")?.click(); await wait(500);
+      return text().includes("Post from ${me}")`),
+  );
+  return app;
+}
+
+const UPDATED = "Zome functions updated.";
+
 async function main() {
-  let app = await start();
+  let app = await start(old);
   await until("setup without password", 60, () =>
     inPage(`const b = document.getElementById("without-password-btn"); b?.click(); return !!b`),
   );
@@ -144,6 +170,11 @@ async function main() {
   );
   await screenshot("board");
 
+  if (old) {
+    app = await restart(app, "the update");
+    await until("functions were updated", 5, () => output.includes(UPDATED));
+  }
+
   if (other) {
     // Its neighborhood reaches the picker by itself; its posts show under "All neighborhoods".
     await until(`post from the other computer (${other}) arrives`, 300, () =>
@@ -157,15 +188,8 @@ async function main() {
     await sleep(90_000); // stay online so the other computer gets ours too
   }
 
-  app.kill();
-  await Promise.race([app.exited, sleep(15_000)]);
-  app = await start();
-  await until("board opens after a restart", 90, boardIsOpen);
-  await connect();
-  await until("own post survived the restart", 30, () =>
-    inPage(`button("All neighborhoods")?.click(); await wait(500);
-      return text().includes("Post from ${me}")`),
-  );
+  app = await restart(app, "a restart");
+  if (output.includes(UPDATED)) throw new Error("the functions were updated twice");
   await screenshot("after-restart");
   app.kill();
 }

@@ -50,8 +50,7 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
         run: |
-          cp ../doorstep/desktop/covenant.webhapp pouch/
-          cp ../doorstep/desktop/kangaroo.config.covenant.ts kangaroo.config.ts
+          node ../doorstep/desktop/prepare-kangaroo.mjs .
           # No Apple certificate: sign ad hoc, or macOS calls the downloaded app damaged.
           perl -0pi -e 's/^mac:\n/mac:\n  identity: "-"\n  hardenedRuntime: false\n/m' templates/electron-builder-template.yml
           # Only the file name. The app ID stays: the app finds its saved data by it.
