@@ -795,7 +795,7 @@ export function HolochainProvider({ children }: { children: React.ReactNode }) {
     });
   }, [appWs, connectAsMe, connectDemo, isConnecting]);
 
-  const callZome = useCallback(
+  const callZomeNow = useCallback(
     async <T,>(fn: string, payload: unknown): Promise<T> => {
       if (!appWs) throw new Error("Not connected yet.");
       const invoke = () =>
@@ -839,6 +839,19 @@ export function HolochainProvider({ children }: { children: React.ReactNode }) {
       }
     },
     [appWs, applySigningForConnectKind, tearDownLiveConnection],
+  );
+
+  // Holochain rejects a write when another one finishes while it runs. The nickname is shared in
+  // the background, so without a queue it could make the user's own post fail.
+  const lastWrite = useRef<Promise<unknown>>(Promise.resolve());
+  const callZome = useCallback(
+    <T,>(fn: string, payload: unknown): Promise<T> => {
+      if (/^(get|list|count)_/.test(fn)) return callZomeNow<T>(fn, payload);
+      const result = lastWrite.current.then(() => callZomeNow<T>(fn, payload));
+      lastWrite.current = result.catch(() => {});
+      return result;
+    },
+    [callZomeNow],
   );
 
   // Neighbors see this name, so wait until the user has stopped typing. Not on the demo board:
