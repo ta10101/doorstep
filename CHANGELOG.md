@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Coordinator-only zome u
 
 ## [Unreleased]
 
+### Website
+
+- A public site without demo credentials shows **Desktop app coming soon** instead of demo buttons that can't connect. Sites with a demo set up keep them.
+
 ### Desktop app
 
 - Kangaroo settings for Holochain 0.7.3 (`desktop/kangaroo.config.covenant.ts`).

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { BookOpen, HelpCircle, Home, Menu, Users } from "lucide-react";
 import { Button } from "./ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "./ui/sheet";
+import { isAppComingSoon } from "../holochain/HolochainContext";
 
 const navLinks = [
   { href: "#/", label: "Home", icon: Home },
@@ -12,6 +13,7 @@ const navLinks = [
 
 export function Navigation() {
   const [open, setOpen] = useState(false);
+  const comingSoon = isAppComingSoon();
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -36,9 +38,15 @@ export function Navigation() {
         </div>
 
         <div className="hidden items-center gap-3 md:flex">
-          <Button variant="outline" size="sm" asChild>
-            <a href="#/board">Try Demo</a>
-          </Button>
+          {comingSoon ? (
+            <Button variant="outline" size="sm" disabled>
+              Desktop app coming soon
+            </Button>
+          ) : (
+            <Button variant="outline" size="sm" asChild>
+              <a href="#/board">Try Demo</a>
+            </Button>
+          )}
           <Button size="sm" asChild>
             <a href="#/organizers">Install Guide</a>
           </Button>
@@ -80,9 +88,15 @@ export function Navigation() {
                 })}
               </nav>
               <div className="flex flex-col gap-2 pt-4">
-                <Button variant="outline" asChild onClick={() => setOpen(false)}>
-                  <a href="#/board">Try Demo</a>
-                </Button>
+                {comingSoon ? (
+                  <Button variant="outline" disabled>
+                    Desktop app coming soon
+                  </Button>
+                ) : (
+                  <Button variant="outline" asChild onClick={() => setOpen(false)}>
+                    <a href="#/board">Try Demo</a>
+                  </Button>
+                )}
                 <Button asChild>
                   <a href="#/organizers">Install Guide</a>
                 </Button>

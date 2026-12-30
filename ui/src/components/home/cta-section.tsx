@@ -1,7 +1,10 @@
 import { ArrowRight, Download, Users } from "lucide-react";
 import { Button } from "../ui/button";
+import { isAppComingSoon } from "../../holochain/HolochainContext";
 
 export function CtaSection() {
+  const comingSoon = isAppComingSoon();
+
   return (
     <section className="py-20">
       <div className="container mx-auto px-4">
@@ -16,17 +19,24 @@ export function CtaSection() {
               Ready to Connect With Your Neighbors?
             </h2>
             <p className="mt-4 text-lg text-primary-foreground/80">
-              Start building real community connections today. Try the demo or download
-              the app to get started.
+              {comingSoon
+                ? "The Doorstep desktop app is on its way. Until then, read how to set up a board for your street."
+                : "Start building real community connections today. Try the demo or download the app to get started."}
             </p>
 
             <div className="mt-8 flex flex-wrap justify-center gap-4">
-              <Button size="lg" variant="secondary" asChild>
-                <a href="#/board">
-                  <Users className="mr-2 h-4 w-4" />
-                  Try the Demo
-                </a>
-              </Button>
+              {comingSoon ? (
+                <Button size="lg" variant="secondary" disabled>
+                  Desktop app coming soon
+                </Button>
+              ) : (
+                <Button size="lg" variant="secondary" asChild>
+                  <a href="#/board">
+                    <Users className="mr-2 h-4 w-4" />
+                    Try the Demo
+                  </a>
+                </Button>
+              )}
               <Button
                 size="lg"
                 variant="outline"
