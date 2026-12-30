@@ -23,7 +23,7 @@ const steps = [
     icon: Download,
     title: "1. Connect",
     description:
-      "Open the board, choose a nickname, and connect to your neighborhood board or the demo.",
+      "Open the board, choose a nickname, and connect to your neighborhood board.",
   },
   {
     icon: FileText,
@@ -49,7 +49,7 @@ const faqs = [
   {
     question: "Do I need an account?",
     answer:
-      "For the demo, no. For a real neighborhood board, your organizer or desktop app provides the connection details.",
+      "No. The desktop app creates an identity for you on your own computer.",
   },
   {
     question: "Where is my data stored?",
@@ -69,7 +69,7 @@ const faqs = [
   {
     question: "What if the board looks empty?",
     answer:
-      "On a quiet demo or pilot board, post the first need or offer yourself. Refresh after a few seconds if you are waiting on new activity.",
+      "On a quiet board, post the first need or offer yourself. Refresh after a few seconds if you are waiting on new activity.",
   },
 ];
 
