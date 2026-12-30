@@ -71,5 +71,5 @@ If the server is down, people keep the posts they already have, but new computer
 ## What has been tested
 
 - Two copies of the desktop app found each other and exchanged posts through this server program, on one computer and without encryption.
-- The script works on clean machines with Ubuntu 22.04 (Intel/AMD) and 24.04 (ARM), with a certificate made for the test. The server also comes back by itself after a crash.
+- The script works on clean systems (containers) with Ubuntu 22.04 (Intel/AMD) and 24.04 (ARM), with a certificate made for the test. The server also comes back by itself after a crash.
 - **Not tested yet:** the Let's Encrypt step, Debian, and the app together with a server on the open internet. If you try it, please open an issue and say how it went.
