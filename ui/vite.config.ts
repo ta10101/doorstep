@@ -47,7 +47,20 @@ function covenantEnvLocalPlugin(): Plugin {
   };
 }
 
-export default defineConfig({
+/**
+ * `vite build --mode desktop` makes the UI for the .webhapp. The launcher supplies the connection,
+ * and .env.production.local can hold a hosted site's token and signing key, so this mode reads no
+ * env files and exposes no VITE_* variables. It has its own folder because the hosted site is
+ * bundled from ui/dist.
+ */
+const desktopBuild = {
+  envDir: false,
+  envPrefix: "COVENANT_DESKTOP_",
+  build: { outDir: "dist-desktop" },
+} as const;
+
+export default defineConfig(({ mode }) => ({
+  ...(mode === "desktop" ? desktopBuild : {}),
   base: "./",
   plugins: [react(), tailwindcss(), covenantEnvLocalPlugin()],
   server: {
@@ -57,4 +70,4 @@ export default defineConfig({
     headers: { "Cache-Control": "no-store" },
     hmr: { host: "127.0.0.1", protocol: "ws" },
   },
-});
+}));

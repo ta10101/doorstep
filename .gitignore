@@ -29,6 +29,7 @@ coverage/
 .vitest/
 .cache/
 ui/dist/
+ui/dist-desktop/
 ui/.env.local
 ui/.env.development.local
 
