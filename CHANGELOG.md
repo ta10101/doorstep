@@ -75,6 +75,10 @@ Existing posts and neighborhoods do not carry over. Everyone in a pilot must ins
 - Clearer, shorter copy for Connect, board, coordinator, thread, and toasts (friendlier reading level).
 - Connect fields labeled **YOUR ID CODE** / **APP CODE** in **`ui/index.html`**.
 
+### Fixed
+
+- The board now shows only what passed the network's rules. Before, someone with a modified app could make fake posts show up, mark other people's requests as done, or make their posts disappear.
+
 ## [1.0.0] - 2026-04-04
 
 ### Release (pilot / distribution)

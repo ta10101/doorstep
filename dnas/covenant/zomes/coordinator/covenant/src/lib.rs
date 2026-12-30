@@ -250,6 +250,54 @@ pub struct CoordinatorStats {
 // Every device keeps a full copy of the board, and gossip brings in what others write. So reads
 // use the local copy: asking the network instead makes the whole board wait for a neighbor whose
 // computer happens to be off. Only a join code that is unknown here is looked up on the network.
+//
+// The local copy also returns data that this device has rejected or not checked yet. Everything
+// from others therefore goes through `checked_record` and `checked_links`.
+
+/// A record from the local copy, if it passed validation or is this agent's own.
+fn checked_record(hash: ActionHash) -> ExternResult<Option<RecordDetails>> {
+    let Some(Details::Record(mut details)) = get_details(hash, GetOptions::local())? else {
+        return Ok(None);
+    };
+    let author = details.record.action().author().clone();
+    if details.validation_status != ValidationStatus::Valid
+        && author != agent_info()?.agent_initial_pubkey
+    {
+        return Ok(None);
+    }
+    // Only the author can change or delete a record, so attempts by others do not count.
+    details.deletes.retain(|d| d.action().author() == &author);
+    details.updates.retain(|u| u.action().author() == &author);
+    Ok(Some(details))
+}
+
+/// Links from the local copy that passed validation and that their author has not removed.
+fn checked_links(query: LinkQuery) -> ExternResult<Vec<Link>> {
+    let mut links = Vec::new();
+    for (create, deletes) in get_links_details(query, GetStrategy::Local)?.into_inner() {
+        let action = create.action();
+        let author = action.author();
+        if deletes.iter().any(|d| d.action().author() == author)
+            || checked_record(create.as_hash().clone())?.is_none()
+        {
+            continue;
+        }
+        let ActionData::CreateLink(link) = &action.data else {
+            continue;
+        };
+        links.push(Link {
+            author: author.clone(),
+            base: link.base_address.clone(),
+            target: link.target_address.clone(),
+            timestamp: action.timestamp(),
+            zome_index: link.zome_index,
+            link_type: link.link_type,
+            tag: link.tag.clone(),
+            create_link_hash: create.as_hash().clone(),
+        });
+    }
+    Ok(links)
+}
 
 fn local_path(path: Path) -> ExternResult<TypedPath> {
     Ok(path
@@ -261,7 +309,7 @@ fn local_path(path: Path) -> ExternResult<TypedPath> {
 /// nor show a technical error to someone joining one.
 fn join_code_links(base: EntryHash) -> ExternResult<Vec<Link>> {
     let query = LinkQuery::try_new(base, LinkTypes::NeighborhoodJoinCode)?;
-    let local = get_links(query.clone(), GetStrategy::Local)?;
+    let local = checked_links(query.clone())?;
     if !local.is_empty() {
         return Ok(local);
     }
@@ -314,7 +362,7 @@ fn clean_nickname(raw: &str) -> String {
 fn nickname_links(agent: &AgentPubKey) -> ExternResult<Vec<Link>> {
     let query = LinkQuery::try_new(agent.clone(), LinkTypes::PathParent)?
         .tag_prefix(LinkTag::new(NICKNAME_TAG));
-    let mut links = get_links(query, GetStrategy::Local)?;
+    let mut links = checked_links(query)?;
     links.retain(|l| &l.author == agent);
     links.sort_by(|a, b| {
         (a.timestamp, &a.create_link_hash).cmp(&(b.timestamp, &b.create_link_hash))
@@ -411,15 +459,15 @@ impl OfferState {
 /// Records linked from `base`, oldest first with the hash as tie-break, so every peer that holds
 /// the same data sees the same order.
 fn linked_records(base: ActionHash, link_type: LinkTypes) -> ExternResult<Vec<Record>> {
-    let links = get_links(LinkQuery::try_new(base, link_type)?, GetStrategy::Local)?;
+    let links = checked_links(LinkQuery::try_new(base, link_type)?)?;
     let hashes: HashSet<ActionHash> = links
         .into_iter()
         .filter_map(|l| l.target.into_action_hash())
         .collect();
     let mut records = Vec::new();
     for hash in hashes {
-        if let Some(record) = get(hash, GetOptions::local())? {
-            records.push(record);
+        if let Some(details) = checked_record(hash)? {
+            records.push(details.record);
         }
     }
     records.sort_by(|a, b| {
@@ -430,7 +478,7 @@ fn linked_records(base: ActionHash, link_type: LinkTypes) -> ExternResult<Vec<Re
 
 /// The offer's own record and whether the poster cancelled it.
 fn get_offer_root(root: ActionHash) -> ExternResult<(Record, OfferOrNeed, bool)> {
-    let Some(Details::Record(details)) = get_details(root, GetOptions::local())? else {
+    let Some(details) = checked_record(root)? else {
         return Err(guest_error("offer not found"));
     };
     if !details.deletes.is_empty() {
@@ -440,8 +488,7 @@ fn get_offer_root(root: ActionHash) -> ExternResult<(Record, OfferOrNeed, bool)>
         return Err(guest_error("not an offer"));
     };
     // The only valid update is the poster cancelling.
-    let author = details.record.action().author();
-    let cancelled = details.updates.iter().any(|u| u.action().author() == author);
+    let cancelled = !details.updates.is_empty();
     Ok((details.record, offer, cancelled))
 }
 
@@ -524,7 +571,7 @@ fn get_offer_state(root_hash: ActionHash) -> ExternResult<OfferState> {
 fn get_latest_category_record(root: ActionHash) -> ExternResult<Record> {
     let mut current_ah = root;
     loop {
-        let Some(Details::Record(rd)) = get_details(current_ah.clone(), GetOptions::local())? else {
+        let Some(rd) = checked_record(current_ah.clone())? else {
             return Err(wasm_error!(WasmErrorInner::Guest("category not found".into())));
         };
         if rd.updates.is_empty() {
@@ -533,7 +580,7 @@ fn get_latest_category_record(root: ActionHash) -> ExternResult<Record> {
         let mut pick: Option<(Timestamp, ActionHash)> = None;
         for sa in rd.updates.iter() {
             let ah = ActionHash::from(sa.as_hash().clone());
-            let Some(rec) = get(ah.clone(), GetOptions::local())? else {
+            let Some(rec) = checked_record(ah.clone())?.map(|d| d.record) else {
                 continue;
             };
             if category_from_record(&rec).is_none() {
@@ -557,7 +604,7 @@ fn get_latest_category_record(root: ActionHash) -> ExternResult<Record> {
 
 fn neighborhood_member_count(neighborhood_root_hash: ActionHash) -> ExternResult<usize> {
     let q = LinkQuery::try_new(neighborhood_root_hash, LinkTypes::NeighborhoodToMembership)?;
-    Ok(get_links(q, GetStrategy::Local)?.len())
+    Ok(checked_links(q)?.len())
 }
 
 fn gather_help_interest_authors(offer_root_hash: ActionHash) -> ExternResult<Vec<AgentPubKey>> {
@@ -582,7 +629,7 @@ fn help_interest_summary(offer_root_hash: ActionHash) -> ExternResult<HelpIntere
 
 fn neighborhood_category_count(neighborhood_root_hash: ActionHash) -> ExternResult<usize> {
     let q = LinkQuery::try_new(neighborhood_root_hash, LinkTypes::NeighborhoodToCategory)?;
-    Ok(get_links(q, GetStrategy::Local)?.len())
+    Ok(checked_links(q)?.len())
 }
 
 fn neighborhood_organizer_agent(root: ActionHash) -> ExternResult<AgentPubKey> {
@@ -608,7 +655,7 @@ fn gather_category_presets(
         neighborhood_root_hash.clone(),
         LinkTypes::NeighborhoodToCategory,
     )?;
-    let links = get_links(q, GetStrategy::Local)?;
+    let links = checked_links(q)?;
     let mut out = Vec::new();
     for l in links {
         let Some(ah) = l.target.into_action_hash() else {
@@ -882,13 +929,13 @@ fn create_neighborhood(input: NeighborhoodInput) -> ExternResult<ActionHash> {
 fn list_neighborhoods(_: ()) -> ExternResult<Vec<NeighborhoodSummary>> {
     let base = neighborhoods_path()?.path_entry_hash()?;
     let q = LinkQuery::try_new(base, LinkTypes::AnchorToNeighborhood)?;
-    let links = get_links(q, GetStrategy::Local)?;
+    let links = checked_links(q)?;
     let mut out = Vec::new();
     for l in links {
         let Some(ah) = l.target.into_action_hash() else {
             continue;
         };
-        let Some(rec) = get(ah.clone(), GetOptions::local())? else {
+        let Some(rec) = checked_record(ah.clone())?.map(|d| d.record) else {
             continue;
         };
         let Some(neighborhood) = neighborhood_from_record(&rec) else {
@@ -1018,7 +1065,7 @@ fn gather_offer_summaries(
 ) -> ExternResult<Vec<OfferSummary>> {
     let base = offers_path()?.path_entry_hash()?;
     let q = LinkQuery::try_new(base, LinkTypes::AnchorToOffer)?;
-    let links = get_links(q, GetStrategy::Local)?;
+    let links = checked_links(q)?;
     let roots: HashSet<ActionHash> = links
         .into_iter()
         .filter_map(|l| l.target.into_action_hash())

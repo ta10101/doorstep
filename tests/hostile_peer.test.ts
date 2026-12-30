@@ -5,9 +5,16 @@
  * none of the real coordinator's checks. Only the integrity zome stands in its way, exactly as on
  * a live network.
  */
+import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
-import { getZomeCaller, pause, runScenario, type PlayerApp } from "@holochain-open-dev/tryorama";
+import {
+  getZomeCaller,
+  pause,
+  runScenario,
+  type Conductor,
+  type PlayerApp,
+} from "@holochain-open-dev/tryorama";
 import { expect, test } from "vitest";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -299,3 +306,105 @@ test("outsiders cannot progress, fulfill, reply or attest; attest and report onc
     expect(seen.attestation_count).toBe(2);
   });
 });
+
+/** From now on this conductor publishes whatever its apps write, however wrong. */
+async function stopCheckingItself(conductor: Conductor) {
+  await conductor.shutDown();
+  const file = path.join(conductor.getTmpDirectory(), "conductor-config.yaml");
+  const config = fs.readFileSync(file, "utf8").replace(/^tuning_params:.*\n/m, "");
+  fs.writeFileSync(file, `${config.trimEnd()}\ntuning_params:\n  disable_self_validation: true\n`);
+  await conductor.startUp();
+}
+
+interface Attack {
+  mallory: Agent;
+  open: Hash;
+  taken: Hash;
+  acceptance: Hash;
+}
+
+// In the other tests Mallory's own Holochain stops him. Here only the neighbors can. They block
+// him once they have rejected something, so each attack gets a scenario of its own.
+const attacks: Record<string, (a: Attack) => Promise<Hash>> = {
+  "a post that breaks the rules": async ({ mallory, open }) => {
+    const { offer } = await latest(mallory, open);
+    const fake = await mallory.raw("raw_offer", { ...offer, title: "x".repeat(200) });
+    const base = await mallory.raw("offers_base", null);
+    await mallory.raw("raw_link", { base, target: fake, link_type: "AnchorToOffer" });
+    return fake;
+  },
+  "calling a stranger's help done": async ({ mallory, taken, acceptance }) => {
+    const done = await mallory.raw("raw_fulfillment", {
+      offer_create_hash: taken,
+      acceptance_hash: acceptance,
+      note: "",
+      created_ts: now(),
+    });
+    await mallory.raw("raw_link", { base: taken, target: done, link_type: "OfferToFulfillment" });
+    return done;
+  },
+  "taking someone's post off the board": async ({ mallory }) => {
+    const base = await mallory.raw("offers_base", null);
+    let last!: Hash;
+    for (const link of await mallory.raw<Hash[]>("link_hashes", { base, link_type: "AnchorToOffer" })) {
+      last = await mallory.raw("raw_delete_link", link);
+    }
+    return last;
+  },
+  "deleting someone's post": ({ mallory, open }) => mallory.raw("raw_delete_entry", open),
+};
+
+for (const [name, attack] of Object.entries(attacks)) {
+  test(`neighbors keep their boards free of: ${name}`, async () => {
+    await runScenario(async (scenario) => {
+      const network = { initiateIntervalMs: 200, minInitiateIntervalMs: 200, initiateJitterMs: 50, targetArcFactor: 1 };
+      const honest = await scenario.addConductor(network, "honest");
+      const modified = await scenario.addConductor(network, "modified");
+      await stopCheckingItself(modified);
+      const players = [];
+      for (const conductor of [honest, honest, modified]) {
+        players.push({ conductor, agentPubKey: await conductor.adminWs().generateAgentPubKey() });
+      }
+      const apps = await scenario.installSameAppForPlayers(
+        { appBundleSource, options: { networkSeed: scenario.networkSeed } },
+        players,
+      );
+      await scenario.shareAllAgents();
+      const [alice, bob, mallory] = apps.map((player: PlayerApp): Agent => {
+        const cell = player.namedCells.get("covenant")!;
+        return {
+          key: player.agentPubKey,
+          app: getZomeCaller(cell, "covenant") as Call,
+          raw: getZomeCaller(cell, "covenant_hostile") as Call,
+        };
+      });
+      const board = async (who: Agent) =>
+        (await who.app<Summary[]>("list_offer_summaries_all_scoped", null))
+          .map((s) => `${s.offer.title}: ${s.offer.status}`)
+          .sort();
+      const expected = [`Need a ride: ${COMMITTED}`, `Need water: ${OPEN}`];
+      const waitFor = async (what: string, done: () => Promise<boolean>) => {
+        for (let i = 0; i < 240; i++) {
+          if (await done()) return;
+          await pause(250);
+        }
+        throw new Error(`timed out: ${what}`);
+      };
+
+      const open = await post(alice, "Need water");
+      const taken = await post(alice, "Need a ride");
+      const acceptance = await bob.app("accept_offer", taken);
+      await waitFor("Mallory sees the board", async () => `${await board(mallory)}` === `${expected}`);
+
+      const record = await attack({ mallory, open, taken, acceptance });
+      await waitFor("Alice rejects it", async () => {
+        expect(await board(alice)).toEqual(expected);
+        return (await alice.raw<string>("local_status", record)) === "Rejected";
+      });
+      for (let i = 0; i < 16; i++) {
+        for (const who of [alice, bob]) expect(await board(who)).toEqual(expected);
+        await pause(250);
+      }
+    });
+  });
+}

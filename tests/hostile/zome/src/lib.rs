@@ -34,6 +34,7 @@ fn link_type(name: &str) -> ExternResult<LinkTypes> {
         "AnchorToOffer" => LinkTypes::AnchorToOffer,
         "NeighborhoodJoinCode" => LinkTypes::NeighborhoodJoinCode,
         "OfferToAcceptance" => LinkTypes::OfferToAcceptance,
+        "OfferToFulfillment" => LinkTypes::OfferToFulfillment,
         "OfferToAttestation" => LinkTypes::OfferToAttestation,
         "OfferToThreadReply" => LinkTypes::OfferToThreadReply,
         "PathParent" => LinkTypes::PathParent,
@@ -69,6 +70,10 @@ fn raw_update_offer(u: RawUpdate) -> ExternResult<ActionHash> {
 fn link_hashes(q: LinksOf) -> ExternResult<Vec<ActionHash>> {
     let links = get_links(LinkQuery::try_new(q.base, link_type(&q.link_type)?)?, GetStrategy::Network)?;
     Ok(links.into_iter().map(|l| l.create_link_hash).collect())
+}
+#[hdk_extern]
+fn raw_offer(e: OfferOrNeed) -> ExternResult<ActionHash> {
+    write(EntryTypes::OfferOrNeed(e))
 }
 #[hdk_extern]
 fn raw_acceptance(e: Acceptance) -> ExternResult<ActionHash> {
@@ -114,4 +119,12 @@ fn raw_malformed_offer(_: ()) -> ExternResult<ActionHash> {
         entry,
         ChainTopOrdering::default(),
     ))
+}
+/// What this device made of a record: "Valid", "Rejected" or "unknown".
+#[hdk_extern]
+fn local_status(h: ActionHash) -> ExternResult<String> {
+    Ok(match get_details(h, GetOptions::local())? {
+        Some(Details::Record(d)) => format!("{:?}", d.validation_status),
+        _ => "unknown".into(),
+    })
 }
