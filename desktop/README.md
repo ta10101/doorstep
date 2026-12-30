@@ -17,7 +17,7 @@ npm install
 npm run build:webhapp
 ```
 
-This runs: zomes → `covenant.happ` → **`npm run build -w ui`** → `covenant_ui.zip` from **`ui/dist`** → `hc web-app pack` → **`workdir/covenant.webhapp`**.
+This runs: zomes → `covenant.happ` → **`npm run build:desktop -w ui`** → `covenant_ui.zip` from **`ui/dist-desktop`** → `hc web-app pack` → **`workdir/covenant.webhapp`**.
 
 Replace **`ui/public/icon.png`** with a real **≥256×256** icon before releases (a cyan placeholder is generated once if missing).
 

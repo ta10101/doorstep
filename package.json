@@ -20,7 +20,7 @@
     "build:zomes": "cross-env \"RUSTFLAGS=--cfg getrandom_backend=\\\"custom\\\"\" node scripts/cargo-run.cjs build --release --target wasm32-unknown-unknown --workspace",
     "build:happ": "npm run build:zomes && node scripts/run-hc.cjs app pack workdir --recursive",
     "build:hostile-happ": "node scripts/run-hc.cjs app pack tests/hostile/workdir --recursive",
-    "build:webhapp": "node scripts/ensure-ui-icon.cjs && npm run build -w ui && node scripts/zip-ui-dist.cjs && npm run build:happ && node scripts/hc-web-app-pack.cjs",
+    "build:webhapp": "node scripts/ensure-ui-icon.cjs && npm run build:desktop -w ui && node scripts/zip-ui-dist.cjs && npm run build:happ && node scripts/hc-web-app-pack.cjs",
     "test": "npm run build:happ && npm run build:hostile-happ && npm exec -w ui -- tsc --noEmit && npm exec -w tests -- tsc --noEmit && npm run test:tryorama",
     "test:quick": "npm run build:happ && npm exec -w ui -- tsc --noEmit && npm exec -w tests -- tsc --noEmit && npm exec -w tests -- vitest run vitest-smoke.test.ts",
     "test:tryorama": "npm t -w tests",
@@ -35,7 +35,7 @@
     "list-app-interfaces": "node scripts/list-app-interfaces.cjs",
     "edge:auth": "npm start --prefix edge/doorstep-auth-service",
     "edge:bundle": "npm run build -w ui && npm run build:happ && node scripts/prepare-edge-bundle.cjs",
-    "edge:site": "npm run build:webhapp && node scripts/prepare-edge-bundle.cjs",
+    "edge:site": "npm run build:webhapp && npm run build -w ui && node scripts/prepare-edge-bundle.cjs",
     "dev:ui": "npm run dev -w ui",
     "postinstall": "node scripts/apply-tryorama-bootstrap.cjs",
     "release:export": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/prepare-git-doorstep-release.ps1"

@@ -10,6 +10,7 @@ All notable changes to this project are documented here. Coordinator-only zome u
 - GitHub workflow that builds and tries out the Mac app (`.github/workflows/build-mac.yml`).
 - The desktop app opens on the board, shows **Connect as me** in every build, and remembers the nickname.
 - Installing a new version over an old one now also updates the zome functions, and keeps posts and identity. Before, only the screens were updated (`desktop/updateFunctions.ts`).
+- **`npm run build:webhapp`** no longer copies a hosted site's token and signing key from `ui/.env.production.local` into the app. It builds with `vite build --mode desktop` into `ui/dist-desktop` and reads no env files. The hosted site still builds from `ui/dist`.
 
 ### Meeting server
 

@@ -2,11 +2,11 @@ const fs = require("fs");
 const path = require("path");
 const { ZipArchive } = require("archiver");
 
-const dist = path.join(__dirname, "..", "ui", "dist");
+const dist = path.join(__dirname, "..", "ui", "dist-desktop");
 const out = path.join(__dirname, "..", "workdir", "covenant_ui.zip");
 
 if (!fs.existsSync(path.join(dist, "index.html"))) {
-  console.error("ui/dist/index.html not found — run: npm run build -w ui");
+  console.error("ui/dist-desktop/index.html not found — run: npm run build:desktop -w ui");
   process.exit(1);
 }
 
