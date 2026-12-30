@@ -45,7 +45,7 @@ chmod +x Doorstep-*-x86_64.AppImage
 ./Doorstep-*-x86_64.AppImage
 ```
 
-If it does not start, your system may be missing FUSE 2. On Ubuntu and Debian, use the `.deb` file instead.
+If it does not start, your system may be missing FUSE 2. Add `--appimage-extract-and-run` after the file name to start it without. On Ubuntu and Debian, use the `.deb` file instead.
 
 ## First time
 

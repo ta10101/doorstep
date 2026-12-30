@@ -26,6 +26,7 @@ First test version to download, for Mac and Linux.
 
 ### Board (coordinator and UI only, same DNA hash)
 
+- The board now shows only what passed the network's rules. Before, someone with a modified app could make fake posts show up, mark other people's requests as done, or make their posts disappear.
 - Neighbors see each other's nicknames on posts and messages instead of a shortened ID. Names are not checked: when two people use the same one, both also show the end of their ID. The name is shared when you connect, and everyone on the network can see it.
 - New posts, neighborhoods and messages appear by themselves within about 10 seconds.
 - The board reads the device's own copy, so it no longer waits for a neighbor who is offline.
@@ -81,7 +82,6 @@ Existing posts and neighborhoods do not carry over. Everyone in a pilot must ins
 
 ### Fixed
 
-- The board now shows only what passed the network's rules. Before, someone with a modified app could make fake posts show up, mark other people's requests as done, or make their posts disappear.
 
 ## [1.0.0] - 2026-04-04
 
