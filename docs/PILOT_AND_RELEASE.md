@@ -24,5 +24,5 @@
 
 - **Integrity zome changes** → new DNA hash → new DHT partition. Plan migrations explicitly.
 - **Coordinator-only changes** → same DNA hash (per Holochain split integrity/coordinator model). Document every coordinator release in `CHANGELOG.md`.
-- **Shipping a versioned drop:** follow `docs/RELEASE.md`; report security issues per `SECURITY.md`.
+- **Shipping a new version:** follow [desktop/README.md](../desktop/README.md); report security issues per `SECURITY.md`.
 

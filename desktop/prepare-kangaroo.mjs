@@ -17,7 +17,7 @@ copyFileSync(join(here, "updateFunctions.ts"), join(main, "updateFunctions.ts"))
 writeFileSync(join(main, "blake2b.d.ts"), "declare module '@bitgo/blake2b';\n");
 
 const launch = join(main, "launch.ts");
-let code = readFileSync(launch, "utf8");
+let code = readFileSync(launch, "utf8").replaceAll("\r\n", "\n"); // Git on Windows
 if (!code.includes("updateFunctions")) {
   for (const [old, extra] of [
     ["import {\n  HAPP_APP_ID,\n", "  HAPP_PATH,\n"],

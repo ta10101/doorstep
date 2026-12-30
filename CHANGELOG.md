@@ -7,9 +7,12 @@ All notable changes to this project are documented here. Coordinator-only zome u
 ### Website
 
 - A public site without demo credentials shows **Desktop app coming soon** instead of demo buttons that can't connect. Sites with a demo set up keep them.
+- Text uses the system's normal font where Geist is missing. On Windows it was a serif font.
 
 ### Desktop app
 
+- GitHub workflow that builds the Windows installer, installs it and tries it out (`.github/workflows/build-windows.yml`).
+- The app no longer shows **Try Demo** and **Install Guide** in its own menu.
 - Kangaroo settings for Holochain 0.7.3 (`desktop/kangaroo.config.covenant.ts`).
 - GitHub workflow that builds and tries out the Mac app (`.github/workflows/build-mac.yml`).
 - The desktop app opens on the board, shows **Connect as me** in every build, and remembers the nickname.

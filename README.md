@@ -10,9 +10,11 @@ Doorstep is a Holochain mutual-aid hApp for small neighborhood groups. People po
 
 The neighbors and posts in these pictures are invented.
 
+![The start of the board: nickname, neighborhood and join code](docs/screenshots/start.png)
+
 ![The board with an urgent request for a ride, marked as accepted](docs/screenshots/board.png)
 
-![Two offers from a neighbor: homework help and tools to borrow](docs/screenshots/offers.png)
+![Two offers from a neighbor: tools to borrow and homework help](docs/screenshots/offers.png)
 
 <img src="docs/screenshots/messages.png" width="420" alt="The message thread on the ride request, with a reply from a neighbor">
 
@@ -53,24 +55,23 @@ Outputs are written under `workdir/`.
 
 ## Desktop app
 
-The desktop app runs Holochain on the user's own computer, so it needs no server. Linux builds have been tested with two users on one machine; macOS and Windows have not been built yet. See [desktop/README.md](desktop/README.md).
+The desktop app runs Holochain on the user's own computer, so it needs no server. It builds for Windows, Mac and Linux. To build it yourself, see [desktop/README.md](desktop/README.md).
 
-## Your own meeting server
+## Do I need a server?
+
+| You want to | You need |
+|---|---|
+| Try Doorstep or develop it | No server |
+| Invite real users | A small [meeting server](server/README.md) |
+| Show a demo in a web browser | A [server that runs Holochain](docs/EDGE_NODE_QUICKSTART.md) |
+
+### Meeting server
 
 The app uses Holochain's public test server to help computers find each other. Before you invite real users, set up your own: [server/README.md](server/README.md). It takes a small Linux server, a domain name and one command.
 
-## Edge node deployment
+### Browser demo
 
-For a clean VPS setup, start with [docs/EDGE_NODE_QUICKSTART.md](docs/EDGE_NODE_QUICKSTART.md).
-
-That guide covers:
-
-- starting a Holo Edge Node with Docker Compose
-- attaching an app interface
-- minting a browser token safely
-- using the bootstrap auth service so browser sessions do not depend on a baked token
-- building a static bundle for your own hostname
-- proxying `/ws` over HTTPS/WSS
+The website alone cannot run a board: static hosting such as Vercel has no Holochain behind it. A browser demo needs a server that runs Holochain, and everyone who uses it shares one identity. See [docs/EDGE_NODE_QUICKSTART.md](docs/EDGE_NODE_QUICKSTART.md).
 
 ## Tests
 
@@ -86,7 +87,9 @@ npm run test:quick
 
 ## Project docs
 
-- [docs/EDGE_NODE_QUICKSTART.md](docs/EDGE_NODE_QUICKSTART.md)
+- [desktop/README.md](desktop/README.md): build the desktop app
+- [server/README.md](server/README.md): set up a meeting server
+- [docs/EDGE_NODE_QUICKSTART.md](docs/EDGE_NODE_QUICKSTART.md): browser demo on your own server
 - [docs/MVP_SPEC.md](docs/MVP_SPEC.md)
 - [docs/CRISIS_AND_OFFLINE.md](docs/CRISIS_AND_OFFLINE.md)
 - [docs/PILOT_AND_RELEASE.md](docs/PILOT_AND_RELEASE.md)

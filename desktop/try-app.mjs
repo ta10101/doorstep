@@ -5,7 +5,7 @@
 //
 //   node desktop/try-app.mjs <app executable> --seed <name> --me <name> [--other <name>]
 //     [--old <executable of an older version>]
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createWriteStream, mkdirSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 
@@ -22,6 +22,7 @@ const [executable] = positionals;
 const { seed, me, other, old } = values;
 if (!executable || !seed || !me) throw new Error("Usage: see the top of this file");
 
+const WINDOWS = process.platform === "win32";
 const OUT = "try-output";
 mkdirSync(OUT, { recursive: true });
 const log = createWriteStream(`${OUT}/app.log`);
@@ -63,6 +64,8 @@ async function inMain(code) {
             expression: `(async () => {
               const { BrowserWindow } = process.mainModule.require("electron");
               const win = BrowserWindow.getAllWindows()[0];
+              // Windows pauses pages behind other windows, and dialogs then never finish closing.
+              win?.webContents.setBackgroundThrottling(false);
               ${code}
             })()`,
             awaitPromise: true,
@@ -114,10 +117,11 @@ async function start(program = executable) {
   app.stderr.pipe(log, { end: false });
   app.stdout.on("data", (data) => (output += data));
   app.exited = new Promise((resolve) => app.once("exit", resolve));
-  process.once("exit", () => app.kill());
+  process.once("exit", () => kill(app));
   await sleep(4000);
   if (app.exitCode !== null) throw new Error(`the app stopped with code ${app.exitCode}`);
-  app.kill("SIGUSR1"); // opens the inspector
+  if (WINDOWS) process._debugProcess(app.pid); // opens the inspector
+  else app.kill("SIGUSR1");
   await until("app window is open", 60, () => inMain("return !!win"));
   return app;
 }
@@ -129,10 +133,23 @@ const connect = () =>
       return /CONNECTION\\s+Connected/.test(text())`),
   );
 
+/** Windows has no signals: killing only the app would leave its Holochain running. */
+function kill(app) {
+  if (!WINDOWS) app.kill();
+  else if (app.exitCode === null) spawnSync("taskkill", ["/pid", String(app.pid), "/t", "/f"]);
+}
+
+/** Quits like a user does, so that Windows also closes Holochain properly. */
+async function quit(app) {
+  if (WINDOWS) await inMain('setTimeout(() => process.mainModule.require("electron").app.quit(), 200)');
+  else app.kill();
+  await Promise.race([app.exited, sleep(15_000)]);
+  if (WINDOWS && app.exitCode === null) throw new Error("the app did not quit");
+}
+
 /** Closes the app and opens the given version on the same data. */
 async function restart(app, what) {
-  app.kill();
-  await Promise.race([app.exited, sleep(15_000)]);
+  await quit(app);
   app = await start();
   await until(`board opens after ${what}`, 90, boardIsOpen);
   await connect();
@@ -192,7 +209,7 @@ async function main() {
   app = await restart(app, "a restart");
   if (output.includes(UPDATED)) throw new Error("the functions were updated twice");
   await screenshot("after-restart");
-  app.kill();
+  await quit(app);
 }
 
 try {

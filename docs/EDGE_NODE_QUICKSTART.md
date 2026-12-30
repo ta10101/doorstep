@@ -1,6 +1,10 @@
-# Edge Node Quickstart
+# Browser demo on your own server
 
-This is the shortest clean path to run Doorstep on a Linux VPS with a Holo Edge Node and a static web bundle.
+**Most people do not need this.** The desktop app runs without a server, and to help computers find each other you only need a small [meeting server](../server/README.md).
+
+This guide is for showing Doorstep in a web browser. It runs Holochain on a Linux server with a Holo Edge Node and puts a web page in front of it. A host for static files, such as Vercel or GitHub Pages, cannot run Holochain by itself.
+
+**Everyone who opens the page shares one identity.** The app token and signing key are part of the page, so anyone can copy them and post as the demo user. Use a separate test network, and never put real posts there.
 
 ## 1. Start the edge node
 
@@ -57,7 +61,7 @@ Copy `workdir/covenant.happ` to the VPS or host it at a URL the edge node can fe
 
 Install and enable it with the edgenode tooling inside the container.
 
-To share a board with people who use the desktop app, the node has to be on the same network. Use the same `bootstrapUrl` and `relayUrl` as in `desktop/kangaroo.config.covenant.ts`, and the network seed the app was built with (`Doorstep-0.1.x` for version 0.1). This combination has not been tested yet.
+To share a board with people who use the desktop app, the node would have to be on the same network. Use the same `bootstrapUrl` and `relayUrl` as in `desktop/kangaroo.config.covenant.ts`, and the network seed the app was built with (`Doorstep-0.1.x` for version 0.1). This combination has not been tested yet.
 
 ## 3. Attach an app interface
 
@@ -89,24 +93,6 @@ npm run edge:bundle
 ```
 
 This writes `workdir/edge-bundle/`.
-
-If you want stable browser sign-in after conductor restarts, run the optional bootstrap service in `edge/doorstep-auth-service/` and build the UI with `VITE_EDGE_AUTH_URL=https://your-host.example/doorstep-auth`. That service mints a fresh app token and zome signing bundle on demand instead of baking them into static assets.
-
-Minimal bootstrap env on the VPS:
-
-```env
-DOORSTEP_AUTH_HOST=127.0.0.1
-DOORSTEP_AUTH_PORT=8787
-DOORSTEP_AUTH_SECRET=replace-with-random-secret
-DOORSTEP_AUTH_DATA=/opt/apps/doorstep-auth/data/store.json
-DOORSTEP_AUTH_PUBLIC_URL=https://your-host.example/doorstep-auth
-DOORSTEP_PUBLIC_UI_ORIGIN=https://your-host.example
-DOORSTEP_AUTH_CORS_ORIGIN=https://your-host.example
-DOORSTEP_PUBLIC_APP_WS_URL=wss://your-host.example/ws
-COVENANT_ADMIN_WS_URL=ws://127.0.0.1:4444
-DOORSTEP_ALLOWED_ORIGINS=https://your-host.example,https://www.your-host.example
-DOORSTEP_APP_INTERFACE_PORT=43134
-```
 
 ## 5. Serve the static site
 
@@ -140,27 +126,12 @@ location /ws {
 }
 ```
 
-If you enable the bootstrap service, add a same-origin proxy for it too:
-
-```nginx
-location ^~ /doorstep-auth/ {
-    rewrite ^/doorstep-auth/(.*)$ /$1 break;
-    proxy_pass http://host.docker.internal:8787;
-    proxy_http_version 1.1;
-    proxy_set_header Host $host;
-    proxy_set_header X-Real-IP $remote_addr;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
-}
-```
-
 ## 7. Verify
 
 Check these before inviting users:
 
 - `https://your-host.example/` loads
 - `wss://your-host.example/ws` upgrades successfully
-- `https://your-host.example/doorstep-auth/healthz` returns JSON
 - the browser can connect with the minted token
 - posts and replies appear on the live board
 
@@ -168,4 +139,3 @@ Check these before inviting users:
 
 - Do not commit real `ui/.env.production.local` values.
 - If you mint a new token, rebuild and redeploy the static bundle.
-- If you want safer long-term browser auth, add a small bootstrap service that mints short-lived tokens instead of baking one into static assets.

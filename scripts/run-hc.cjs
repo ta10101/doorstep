@@ -16,7 +16,7 @@ if (r.error) {
     console.error(
       "Holochain CLI (hc) not found. Install hc for Holochain 0.7, or set HC_BIN to the full path to hc/hc.exe.",
     );
-    console.error("See docs/WSL_SETUP.md");
+    console.error("See https://developer.holochain.org/get-started/");
   } else {
     console.error(r.error.message || String(r.error));
   }

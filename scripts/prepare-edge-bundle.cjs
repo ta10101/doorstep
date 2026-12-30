@@ -224,4 +224,4 @@ if (
 if (siteTag) {
   console.log("[edge-bundle] hosted-at site tag:", siteTag);
 }
-console.log("[edge-bundle] Deploy this folder as the static site root (see edge/README.md).");
+console.log("[edge-bundle] Deploy this folder as the static site root (see docs/EDGE_NODE_QUICKSTART.md).");

@@ -1,16 +1,16 @@
-# Covenant desktop (Unyt-style Kangaroo shell)
+# Build the desktop app
 
-This matches the pattern used by projects like **Unyt**: ship **Holochain + Lair + your UI** as one **Electron** app via **[holochain/kangaroo-electron](https://github.com/holochain/kangaroo-electron)** (`main-0.7` for Holochain **0.7**).
+This packs **Holochain + Lair + the Doorstep UI** as one **Electron** app via **[holochain/kangaroo-electron](https://github.com/holochain/kangaroo-electron)** (`main-0.7` for Holochain **0.7**).
 
-Kangaroo loads your **`.webhapp`** from its `pouch/` folder, starts the embedded conductor, and **injects** `window.__HC_LAUNCHER_ENV__` (app port + **app auth token**) into the bundled UI. Ship a real UI zip inside the webhapp; the repo’s default pack uses a **stub** HTML shell unless you replace it.
+Kangaroo loads your **`.webhapp`** from its `pouch/` folder, starts the embedded conductor, and **injects** `window.__HC_LAUNCHER_ENV__` (app port + **app auth token**) into the bundled UI.
 
-Before shipping: set a unique **`appId`** in `kangaroo.config.covenant.ts` (reverse-DNS). See **`../docs/PORTABLE_INSTALL.md`** for fork-specific settings and what never belongs in git.
+Before shipping: set a unique **`appId`** in `kangaroo.config.covenant.ts` (reverse-DNS) if you publish your own version.
 
 ## 1. Build `workdir/covenant.webhapp` (canonical pilot artifact)
 
-This **`.webhapp`** is the **primary** file to ship to neighbors using Kangaroo (UI + hApp, Holochain **0.7** line). Browser-only pilots use the hosted UI + ticket instead — see root **README** and **`docs/PORTABLE_INSTALL.md`**.
+This **`.webhapp`** is the **primary** file to ship to neighbors using Kangaroo (UI + hApp, Holochain **0.7** line).
 
-From the **Covenant repo root**, with **`hc` on your PATH** (e.g. `nix develop`):
+From the **repo root**, with **`hc` on your PATH** (e.g. `nix develop`):
 
 ```bash
 npm install
@@ -30,11 +30,11 @@ yarn install
 yarn setup
 ```
 
-## 3. Point Kangaroo at Covenant
+## 3. Put Doorstep into Kangaroo
 
 1. Copy **`workdir/covenant.webhapp`** over **`desktop/covenant.webhapp`**, and check **`appId`**, **`productName`**, **`version`** and **`bins`** in **`desktop/kangaroo.config.covenant.ts`**.
 
-2. Run `node desktop/prepare-kangaroo.mjs path/to/covenant-kangaroo` from the Covenant repo. It copies both files into the clone and adds the step that updates existing installs (see below).
+2. Run `node desktop/prepare-kangaroo.mjs path/to/covenant-kangaroo` from this repo. It copies both files into the clone and adds the step that updates existing installs (see below).
 
 3. **`autoUpdates`**: the sample sets **`false`** so the app does not look for upstream Kangaroo releases. Turn on only if you run your own release feed.
 
@@ -65,6 +65,14 @@ The workflow packs `desktop/covenant.webhapp`. After changing the zomes or the U
 
 The app has no Apple certificate. On first start macOS refuses to open it; the user has to allow it under **System Settings > Privacy & Security > Open Anyway**.
 
+## Build the Windows app on GitHub
+
+**Actions > Build Windows app > Run workflow**. It builds an installer, installs it on a clean Windows machine and runs `try-app.mjs`. The file is under *Artifacts* on the run's page. The workflow also runs on pull requests that change `desktop/`.
+
+To build on your own Windows computer, follow steps 2 and 3 above and run `yarn build:win`. The installer lands in `dist/`.
+
+The app has no Windows certificate. On first start Windows shows **Windows protected your PC**; the user has to choose **More info > Run anyway**.
+
 ## Test two computers
 
 **Actions > Test two computers > Run workflow** runs the app on a Linux machine and an Intel Mac at the same time and checks that each gets the other's post. It asks for the number of the *Build Mac app* run whose Mac app to use. Run it before each new version. To test an update as well, also give the numbers of older runs: each computer then starts with the older app and continues with the new one on the same data.
@@ -76,4 +84,4 @@ The built-in **bootstrap / relay** addresses are Holochain's public test servers
 ## See also
 
 - [Kangaroo README (main-0.7)](https://github.com/holochain/kangaroo-electron/blob/main-0.7/README.md)
-- Covenant root **README** → UI section for **browser-only** builds (`VITE_APP_*`).
+- [Browser demo on your own server](../docs/EDGE_NODE_QUICKSTART.md)

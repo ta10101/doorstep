@@ -2,7 +2,7 @@ import { useState } from "react";
 import { BookOpen, HelpCircle, Home, Menu, Users } from "lucide-react";
 import { Button } from "./ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "./ui/sheet";
-import { isAppComingSoon } from "../holochain/HolochainContext";
+import { isAppComingSoon, launcherConnectEligible } from "../holochain/HolochainContext";
 
 const navLinks = [
   { href: "#/", label: "Home", icon: Home },
@@ -14,6 +14,7 @@ const navLinks = [
 export function Navigation() {
   const [open, setOpen] = useState(false);
   const comingSoon = isAppComingSoon();
+  const isDesktopApp = launcherConnectEligible();
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -43,13 +44,17 @@ export function Navigation() {
               Desktop app coming soon
             </Button>
           ) : (
-            <Button variant="outline" size="sm" asChild>
-              <a href="#/board">Try Demo</a>
+            !isDesktopApp && (
+              <Button variant="outline" size="sm" asChild>
+                <a href="#/board">Try Demo</a>
+              </Button>
+            )
+          )}
+          {!isDesktopApp && (
+            <Button size="sm" asChild>
+              <a href="#/organizers">Install Guide</a>
             </Button>
           )}
-          <Button size="sm" asChild>
-            <a href="#/organizers">Install Guide</a>
-          </Button>
         </div>
 
         <Sheet open={open} onOpenChange={setOpen}>
@@ -93,13 +98,17 @@ export function Navigation() {
                     Desktop app coming soon
                   </Button>
                 ) : (
-                  <Button variant="outline" asChild onClick={() => setOpen(false)}>
-                    <a href="#/board">Try Demo</a>
+                  !isDesktopApp && (
+                    <Button variant="outline" asChild onClick={() => setOpen(false)}>
+                      <a href="#/board">Try Demo</a>
+                    </Button>
+                  )
+                )}
+                {!isDesktopApp && (
+                  <Button asChild>
+                    <a href="#/organizers">Install Guide</a>
                   </Button>
                 )}
-                <Button asChild>
-                  <a href="#/organizers">Install Guide</a>
-                </Button>
               </div>
             </div>
           </SheetContent>
