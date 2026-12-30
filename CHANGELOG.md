@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Coordinator-only zome u
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-30
+
+First test version to download, for Mac and Linux.
+
 ### Desktop app
 
 - Kangaroo settings for Holochain 0.7.3 (`desktop/kangaroo.config.covenant.ts`).

@@ -16,7 +16,7 @@ import { defineConfig } from './src/main/defineConfig';
 export default defineConfig({
   appId: 'org.ta10101.doorstep',
   productName: 'Doorstep',
-  version: '0.1.0',
+  version: '0.1.1',
   macOSCodeSigning: false,
   windowsEVCodeSigning: false,
   fallbackToIndexHtml: true,

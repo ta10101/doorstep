@@ -51,12 +51,14 @@ jobs:
           yarn install --frozen-lockfile
           yarn fetch:binaries
           yarn build
-          yarn electron-builder --linux deb --publish never
-          sha256sum dist/*.deb
+          yarn electron-builder --linux deb AppImage --publish never
+          sha256sum dist/*.deb dist/*.AppImage
       - uses: actions/upload-artifact@v7
         with:
           name: doorstep-linux
-          path: kangaroo/dist/*.deb
+          path: |
+            kangaroo/dist/*.deb
+            kangaroo/dist/*.AppImage
           if-no-files-found: error
 
   mac:
