@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Coordinator-only zome u
 
 ## [Unreleased]
 
+### Website
+
+- A public site without demo credentials shows **Desktop app coming soon** instead of demo buttons that can't connect. Sites with a demo set up keep them.
+
 ## [0.1.1] - 2026-12-30
 
 First test version to download, for Mac and Linux.

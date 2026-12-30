@@ -223,6 +223,15 @@ function demoZomeSigningCredentialsRaw(persona: DemoPersona): string | undefined
   return undefined;
 }
 
+/** A public site without demo credentials has nothing to connect to, so it announces the desktop app. */
+function isAppComingSoon(): boolean {
+  return (
+    isPublicDemoOnlySite() &&
+    !launcherConnectEligible() &&
+    !demoAppInterfaceTokenRaw(getDemoPersona())?.trim()
+  );
+}
+
 function parseJsonNumberArrayTicket(raw: string, label: string): number[] | undefined {
   try {
     const parsed = JSON.parse(raw) as unknown;
@@ -989,6 +998,7 @@ export {
   doConnectGeneration,
   getDemoPersona,
   hasDualDemoCredentials,
+  isAppComingSoon,
   isPublicDemoOnlySite,
   launcherConnectEligible,
   normalizeDemoPersonaParam,
