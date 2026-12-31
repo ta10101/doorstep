@@ -2,10 +2,10 @@ import { ArrowRight, Car, Heart, MapPin } from "lucide-react";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Card, CardContent } from "../ui/card";
-import { isAppComingSoon } from "../../holochain/HolochainContext";
+import { isDownloadSite } from "../../holochain/HolochainContext";
 
 export function HeroSection() {
-  const comingSoon = isAppComingSoon();
+  const downloadSite = isDownloadSite();
 
   return (
     <section className="relative overflow-hidden py-20 md:py-28">
@@ -29,9 +29,12 @@ export function HeroSection() {
               your data on your device.
             </p>
             <div className="mt-8 flex flex-wrap gap-4">
-              {comingSoon ? (
-                <Button size="lg" disabled>
-                  Desktop app coming soon
+              {downloadSite ? (
+                <Button size="lg" asChild>
+                  <a href="#/download">
+                    Download the app
+                    <ArrowRight className="ml-2 h-4 w-4" />
+                  </a>
                 </Button>
               ) : (
                 <Button size="lg" asChild>
@@ -46,8 +49,8 @@ export function HeroSection() {
               </Button>
             </div>
             <p className="mt-6 text-sm text-muted-foreground">
-              {comingSoon
-                ? "Doorstep will run as an app on your own computer."
+              {downloadSite
+                ? "Early test version for Mac and Linux. What you post is not private yet."
                 : "No sign-up required for demo. Your real data never leaves your device."}
             </p>
           </div>

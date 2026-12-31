@@ -2,7 +2,8 @@ import { useState } from "react";
 import { BookOpen, HelpCircle, Home, Menu, Users } from "lucide-react";
 import { Button } from "./ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "./ui/sheet";
-import { isAppComingSoon, launcherConnectEligible } from "../holochain/HolochainContext";
+import { INSTALL_GUIDE_URL } from "../lib/downloads";
+import { isDownloadSite, launcherConnectEligible } from "../holochain/HolochainContext";
 
 const navLinks = [
   { href: "#/", label: "Home", icon: Home },
@@ -13,7 +14,7 @@ const navLinks = [
 
 export function Navigation() {
   const [open, setOpen] = useState(false);
-  const comingSoon = isAppComingSoon();
+  const downloadSite = isDownloadSite();
   const isDesktopApp = launcherConnectEligible();
 
   return (
@@ -39,9 +40,9 @@ export function Navigation() {
         </div>
 
         <div className="hidden items-center gap-3 md:flex">
-          {comingSoon ? (
-            <Button variant="outline" size="sm" disabled>
-              Desktop app coming soon
+          {downloadSite ? (
+            <Button variant="outline" size="sm" asChild>
+              <a href="#/download">Download</a>
             </Button>
           ) : (
             !isDesktopApp && (
@@ -52,7 +53,7 @@ export function Navigation() {
           )}
           {!isDesktopApp && (
             <Button size="sm" asChild>
-              <a href="#/organizers">Install Guide</a>
+              <a href={INSTALL_GUIDE_URL}>Install Guide</a>
             </Button>
           )}
         </div>
@@ -93,9 +94,9 @@ export function Navigation() {
                 })}
               </nav>
               <div className="flex flex-col gap-2 pt-4">
-                {comingSoon ? (
-                  <Button variant="outline" disabled>
-                    Desktop app coming soon
+                {downloadSite ? (
+                  <Button variant="outline" asChild onClick={() => setOpen(false)}>
+                    <a href="#/download">Download</a>
                   </Button>
                 ) : (
                   !isDesktopApp && (
@@ -106,7 +107,7 @@ export function Navigation() {
                 )}
                 {!isDesktopApp && (
                   <Button asChild>
-                    <a href="#/organizers">Install Guide</a>
+                    <a href={INSTALL_GUIDE_URL}>Install Guide</a>
                   </Button>
                 )}
               </div>

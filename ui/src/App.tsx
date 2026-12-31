@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import HomePage from "./pages/HomePage";
 import BoardPage from "./pages/BoardPage";
-import BoardComingSoonPage from "./pages/BoardComingSoonPage";
+import DownloadPage from "./pages/DownloadPage";
 import HelpPage from "./pages/HelpPage";
 import OrganizersPage from "./pages/OrganizersPage";
-import { isAppComingSoon, launcherConnectEligible } from "./holochain/HolochainContext";
+import { isDownloadSite, launcherConnectEligible } from "./holochain/HolochainContext";
 
 function normalizeHash(hash: string): string {
   // The desktop app opens on the board; the home page introduces the public site.
@@ -24,7 +24,9 @@ export default function App() {
 
   switch (route) {
     case "/board":
-      return isAppComingSoon() ? <BoardComingSoonPage /> : <BoardPage />;
+      return isDownloadSite() ? <DownloadPage /> : <BoardPage />;
+    case "/download":
+      return <DownloadPage />;
     case "/help":
       return <HelpPage />;
     case "/organizers":
