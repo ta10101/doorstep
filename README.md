@@ -67,11 +67,16 @@ The desktop app runs Holochain on the user's own computer, so it needs no server
 |---|---|
 | Try Doorstep or develop it | No server |
 | Invite real users | A small [meeting server](server/README.md) |
+| See posts from neighbors who are offline | An [always-on node](server/node/README.md), optional |
 | Show a demo in a web browser | A [server that runs Holochain](docs/EDGE_NODE_QUICKSTART.md) |
 
 ### Meeting server
 
 The app uses Holochain's public test server to help computers find each other. Before you invite real users, set up your own: [server/README.md](server/README.md). It takes a small Linux server, a domain name and one command.
+
+### Always-on node
+
+Posts live on the neighbors' own computers, so somebody who has a post must be online for you to get it. One computer that is always on can keep a copy for everyone: [server/node/README.md](server/node/README.md).
 
 ### Browser demo
 
@@ -93,6 +98,7 @@ npm run test:quick
 
 - [desktop/README.md](desktop/README.md): build the desktop app
 - [server/README.md](server/README.md): set up a meeting server
+- [server/node/README.md](server/node/README.md): keep your board online
 - [docs/EDGE_NODE_QUICKSTART.md](docs/EDGE_NODE_QUICKSTART.md): browser demo on your own server
 - [docs/MVP_SPEC.md](docs/MVP_SPEC.md)
 - [docs/CRISIS_AND_OFFLINE.md](docs/CRISIS_AND_OFFLINE.md)

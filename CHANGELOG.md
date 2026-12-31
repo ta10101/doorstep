@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Coordinator-only zome u
 
 ## [Unreleased]
 
+### Always-on node
+
+- Guide and settings for a node that keeps a copy of the board while neighbors are offline (`server/node/`), tested with Holochain 0.7.3.
+
 ### Website
 
 - A public site without demo credentials links to the desktop app, with a download page, instead of showing demo buttons that can't connect. Sites with a demo set up keep them.
