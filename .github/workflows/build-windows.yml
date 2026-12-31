@@ -1,0 +1,95 @@
+# Builds the Windows installer, then installs and uses it on a clean Windows machine.
+# Start it by hand: Actions > Build Windows app > Run workflow. It also runs when its own files change.
+name: Build Windows app
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['desktop/**', '.github/workflows/build-windows.yml']
+
+permissions:
+  contents: read
+
+env:
+  KANGAROO_COMMIT: 11367c77c3d85c3cf6c0677a720c30c2435b049d # branch main-0.7
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: doorstep
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: holochain/kangaroo-electron
+          ref: ${{ env.KANGAROO_COMMIT }}
+          path: kangaroo
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: yarn
+          cache-dependency-path: kangaroo/yarn.lock
+      - name: Build
+        working-directory: kangaroo
+        shell: bash
+        run: |
+          node ../doorstep/desktop/prepare-kangaroo.mjs .
+          # Only the file name. The app ID stays: the app finds its saved data by it.
+          perl -0pi -e 's/artifactName: \$\{name\}-\$\{version\}-setup/artifactName: Doorstep-\${version}-setup/' templates/electron-builder-template.yml
+          grep -q 'artifactName: Doorstep-' templates/electron-builder-template.yml
+          yarn install --frozen-lockfile
+          yarn fetch:binaries
+          yarn build
+          # Without "never", electron-builder tries to publish a release when it runs on GitHub.
+          yarn electron-builder --win nsis --x64 --publish never
+          sha256sum dist/*-setup.exe
+      - uses: actions/upload-artifact@v7
+        with:
+          name: doorstep-windows
+          path: kangaroo/dist/*-setup.exe
+          if-no-files-found: error
+
+  try:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: doorstep-windows
+          path: setup
+      - name: Install
+        shell: pwsh
+        run: |
+          $setup = Get-Item setup/*-setup.exe
+          $done = Start-Process $setup.FullName -ArgumentList '/S' -Wait -PassThru
+          if ($done.ExitCode -ne 0) { throw "the installer stopped with code $($done.ExitCode)" }
+          $app = Get-ChildItem "$env:LOCALAPPDATA/Programs", $env:ProgramFiles -Recurse -Filter org.ta10101.doorstep.exe -ErrorAction SilentlyContinue |
+            Select-Object -First 1
+          if (-not $app) { throw 'the app is not installed' }
+          if (-not (Get-ChildItem "$env:USERPROFILE/Desktop/Doorstep.lnk", "$env:PUBLIC/Desktop/Doorstep.lnk" -ErrorAction SilentlyContinue)) {
+            throw 'no Doorstep shortcut on the desktop'
+          }
+          "APP=$($app.FullName)" >> $env:GITHUB_ENV
+      - name: Use the app
+        shell: bash
+        run: node desktop/try-app.mjs "$APP" --seed "ci-win-${{ github.run_id }}-${{ github.run_attempt }}" --me windows
+      - name: Nothing keeps running after quitting
+        shell: pwsh
+        run: |
+          $left = Get-Process | Where-Object Name -match 'holochain|lair-keystore|doorstep'
+          if ($left) { $left | Format-Table Name, Id; exit 1 }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: try-windows
+          path: try-output

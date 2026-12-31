@@ -262,7 +262,7 @@ async function mainDual(admin, apps) {
   console.log(`[covenant-dev-env] Helper WS: ${urlH} (port ${help.port})`);
   if (urlH !== urlN) {
     console.log(
-      "[covenant-dev-env] Two WSS URLs — expose the WSS on a second Traefik/nginx route for the helper port (see edge/vps/traefik-doorstep-social.yml comments).",
+      "[covenant-dev-env] Two WSS URLs — expose the WSS on a second Traefik/nginx route for the helper port.",
     );
   }
   console.log("Next: npm run dev");

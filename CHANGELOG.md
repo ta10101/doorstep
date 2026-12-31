@@ -7,6 +7,12 @@ All notable changes to this project are documented here. Coordinator-only zome u
 ### Website
 
 - A public site without demo credentials shows **Desktop app coming soon** instead of demo buttons that can't connect. Sites with a demo set up keep them.
+- Text uses the system's normal font where Geist is missing. On Windows it was a serif font.
+
+### Desktop app
+
+- GitHub workflow that builds the Windows installer, installs it and tries it out (`.github/workflows/build-windows.yml`).
+- The app no longer shows **Try Demo** and **Install Guide** in its own menu.
 
 ## [0.1.1] - 2026-12-30
 

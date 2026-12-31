@@ -13,8 +13,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Not ubuntu-24.04: a network program of GitHub's own uses port 443 on some of those.
-        runner: [ubuntu-22.04, ubuntu-24.04-arm]
+        include:
+          - { runner: ubuntu-22.04, system: 'ubuntu:22.04' }
+          - { runner: ubuntu-24.04-arm, system: 'ubuntu:24.04' }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
     steps:
@@ -34,13 +35,32 @@ jobs:
           refused sudo bash server/setup-meeting-server.sh 'bad name'
           refused sudo bash server/setup-meeting-server.sh meet.example.org --cert cert.pem
           refused bash server/setup-meeting-server.sh meet.example.org
-      - name: Set up without IPv6, then once more as an upgrade with IPv6
+      # A network program of GitHub's own uses port 443 on some machines, so set up the server in a
+      # container that runs systemd and has a network of its own.
+      - name: Start a clean system
         run: |
-          sudo sysctl -q net.ipv6.conf.all.disable_ipv6=1
-          sudo bash server/setup-meeting-server.sh meet.example.org --cert cert.pem --key key.pem
-          sudo sysctl -q net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.lo.disable_ipv6=0
-          sudo bash server/setup-meeting-server.sh meet.example.org --cert cert.pem --key key.pem
+          docker build -t clean-system - <<'EOF'
+          FROM ${{ matrix.system }}
+          RUN apt-get update -qq && apt-get install -y -qq systemd iproute2 procps >/dev/null
+          CMD ["/lib/systemd/systemd"]
+          EOF
+          docker run -d --name server --privileged --cgroupns=private --tmpfs /run --tmpfs /run/lock \
+            -v "$PWD:$PWD:ro" -v "$RUNNER_TEMP:$RUNNER_TEMP:ro" -w "$PWD" clean-system
+          for _ in $(seq 30); do
+            state=$(docker exec server systemctl is-system-running || true)
+            case $state in running | degraded) exit 0 ;; esac
+            sleep 1
+          done
+          echo "the system did not start: $state"; exit 1
+      - name: Set up without IPv6, then once more as an upgrade with IPv6
+        shell: docker exec server bash -e {0}
+        run: |
+          sysctl -q net.ipv6.conf.all.disable_ipv6=1
+          bash server/setup-meeting-server.sh meet.example.org --cert cert.pem --key key.pem
+          sysctl -q net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.lo.disable_ipv6=0
+          bash server/setup-meeting-server.sh meet.example.org --cert cert.pem --key key.pem
       - name: The server works
+        shell: docker exec server bash -e {0}
         run: |
           set -x
           test "$(curl -fsS --cacert cert.pem --resolve meet.example.org:443:127.0.0.1 https://meet.example.org/health)" = '{}'
@@ -48,9 +68,9 @@ jobs:
           curl -fsS --cacert cert.pem --resolve 'meet.example.org:443:[::1]' https://meet.example.org/health
           systemctl is-enabled doorstep-meeting
           test "$(ps -o user:32= -C kitsune2-bootstrap-srv | tr -d ' ')" = doorstep-meeting
-          sudo ss -Hlntup | grep kitsune2
-          sudo ss -Hlnu 'sport = :7842' | grep -E '(0\.0\.0\.0|\*|\[::\]):7842'
-          sudo pkill -9 kitsune2; sleep 8
+          ss -Hlntup | grep kitsune2
+          ss -Hlnu 'sport = :7842' | grep -E '(0\.0\.0\.0|\*|\[::\]):7842'
+          pkill -9 kitsune2; sleep 8
           curl -fsS --cacert cert.pem --resolve meet.example.org:443:127.0.0.1 https://meet.example.org/health
       - if: failure()
-        run: sudo journalctl -u doorstep-meeting -n 50 --no-pager
+        run: docker exec server journalctl -u doorstep-meeting -n 50 --no-pager

@@ -2,7 +2,7 @@
  * Doorstep settings for holochain/kangaroo-electron (branch main-0.7).
  * Copy this file over `kangaroo.config.ts` in the Kangaroo checkout.
  *
- * Forks: set your own `appId` before shipping (docs/PORTABLE_INSTALL.md).
+ * Forks: set your own `appId` before shipping.
  *
  * Kangaroo derives the Holochain network seed from `productName` and the breaking part of
  * `version` (here "Doorstep-0.1.x"). Changing either one, or the bootstrap/relay URLs, puts new
