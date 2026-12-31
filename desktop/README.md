@@ -19,7 +19,7 @@ npm run build:webhapp
 
 This runs: zomes → `covenant.happ` → **`npm run build:desktop -w ui`** → `covenant_ui.zip` from **`ui/dist-desktop`** → `hc web-app pack` → **`workdir/covenant.webhapp`**.
 
-Replace **`ui/public/icon.png`** with a real **≥256×256** icon before releases (a cyan placeholder is generated once if missing).
+The app icon is **`ui/public/icon.png`**. Forks: replace it with your own, at least 256×256. If it is missing, a cyan placeholder is generated.
 
 ## 2. Clone Kangaroo (Electron) for 0.7
 

@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Coordinator-only zome u
 
 ## [Unreleased]
 
+## [0.1.2]
+
+Same network and data as 0.1.1.
+
 ### Always-on node
 
 - Guide and settings for a node that keeps a copy of the board while neighbors are offline (`server/node/`), tested with Holochain 0.7.3.
@@ -16,6 +20,7 @@ All notable changes to this project are documented here. Coordinator-only zome u
 
 ### Desktop app
 
+- The app has its own icon, a white house on green, instead of a light blue placeholder.
 - Windows installer for version 0.1.1, with the same app file as the Mac and Linux versions.
 - GitHub workflow that builds the Windows installer, installs it and tries it out (`.github/workflows/build-windows.yml`).
 - The Windows installer includes `vcruntime140.dll`, which Holochain needs and not every Windows computer has.

@@ -1,5 +1,5 @@
 /** Update the version and file names together when a new release is published. */
-export const APP_VERSION = "0.1.1";
+export const APP_VERSION = "0.1.2";
 
 const repo = "https://github.com/ta10101/doorstep";
 const files = `${repo}/releases/download/v${APP_VERSION}/Doorstep-${APP_VERSION}`;
