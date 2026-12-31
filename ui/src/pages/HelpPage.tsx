@@ -8,6 +8,7 @@ import { Button } from "../components/ui/button";
 import { Card, CardContent } from "../components/ui/card";
 import { Footer } from "../components/footer";
 import { Navigation } from "../components/navigation";
+import { INSTALL_GUIDE_URL } from "../lib/downloads";
 import {
   Download,
   ExternalLink,
@@ -175,7 +176,7 @@ export default function HelpPage() {
                     The desktop path is still the preferred way to join a real group with keys on your device.
                   </p>
                   <a
-                    href="#/organizers"
+                    href={INSTALL_GUIDE_URL}
                     className="mt-3 inline-flex items-center text-sm text-primary hover:underline"
                   >
                     Installation guide

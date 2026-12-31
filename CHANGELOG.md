@@ -6,7 +6,8 @@ All notable changes to this project are documented here. Coordinator-only zome u
 
 ### Website
 
-- A public site without demo credentials shows **Desktop app coming soon** instead of demo buttons that can't connect. Sites with a demo set up keep them.
+- A public site without demo credentials links to the desktop app, with a download page, instead of showing demo buttons that can't connect. Sites with a demo set up keep them.
+- **Install Guide** opens the install guide instead of the organizer page.
 - Text uses the system's normal font where Geist is missing. On Windows it was a serif font.
 
 ### Desktop app

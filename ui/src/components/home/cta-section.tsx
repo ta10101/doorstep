@@ -1,9 +1,10 @@
-import { ArrowRight, Download, Users } from "lucide-react";
+import { ArrowRight, BookOpen, Download, Users } from "lucide-react";
 import { Button } from "../ui/button";
-import { isAppComingSoon } from "../../holochain/HolochainContext";
+import { INSTALL_GUIDE_URL } from "../../lib/downloads";
+import { isDownloadSite } from "../../holochain/HolochainContext";
 
 export function CtaSection() {
-  const comingSoon = isAppComingSoon();
+  const downloadSite = isDownloadSite();
 
   return (
     <section className="py-20">
@@ -19,15 +20,18 @@ export function CtaSection() {
               Ready to Connect With Your Neighbors?
             </h2>
             <p className="mt-4 text-lg text-primary-foreground/80">
-              {comingSoon
-                ? "The Doorstep desktop app is on its way. Until then, read how to set up a board for your street."
+              {downloadSite
+                ? "Download the early test version for Mac or Linux and try it with a neighbor."
                 : "Start building real community connections today. Try the demo or download the app to get started."}
             </p>
 
             <div className="mt-8 flex flex-wrap justify-center gap-4">
-              {comingSoon ? (
-                <Button size="lg" variant="secondary" disabled>
-                  Desktop app coming soon
+              {downloadSite ? (
+                <Button size="lg" variant="secondary" asChild>
+                  <a href="#/download">
+                    <Download className="mr-2 h-4 w-4" />
+                    Download the app
+                  </a>
                 </Button>
               ) : (
                 <Button size="lg" variant="secondary" asChild>
@@ -43,8 +47,8 @@ export function CtaSection() {
                 className="border-primary-foreground/30 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground"
                 asChild
               >
-                <a href="#/organizers">
-                  <Download className="mr-2 h-4 w-4" />
+                <a href={INSTALL_GUIDE_URL}>
+                  <BookOpen className="mr-2 h-4 w-4" />
                   Install Guide
                 </a>
               </Button>

@@ -223,8 +223,8 @@ function demoZomeSigningCredentialsRaw(persona: DemoPersona): string | undefined
   return undefined;
 }
 
-/** A public site without demo credentials has nothing to connect to, so it announces the desktop app. */
-function isAppComingSoon(): boolean {
+/** A public site without demo credentials has nothing to connect to, so it offers the desktop app for download. */
+function isDownloadSite(): boolean {
   return (
     isPublicDemoOnlySite() &&
     !launcherConnectEligible() &&
@@ -998,7 +998,7 @@ export {
   doConnectGeneration,
   getDemoPersona,
   hasDualDemoCredentials,
-  isAppComingSoon,
+  isDownloadSite,
   isPublicDemoOnlySite,
   launcherConnectEligible,
   normalizeDemoPersonaParam,
