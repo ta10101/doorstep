@@ -1,6 +1,6 @@
 # Install Doorstep
 
-Doorstep is an early test version for Mac and Linux. There is no Windows version yet.
+Doorstep is an early test version for Windows, Mac and Linux.
 
 ## Before you start
 
@@ -14,12 +14,20 @@ Get the file for your computer from the [Releases page](https://github.com/ta101
 
 | Your computer | File |
 |---|---|
+| Windows | `Doorstep-…-setup.exe` |
 | Mac with an Apple chip (M1 or newer) | `Doorstep-…-arm64.dmg` |
 | Mac with an Intel processor | `Doorstep-…-x64.dmg` |
 | Ubuntu, Debian, Linux Mint | `Doorstep-…-amd64.deb` |
 | Other Linux | `Doorstep-…-x86_64.AppImage` |
 
 Not sure which Mac you have? Choose **Apple menu > About This Mac** and look at **Chip** or **Processor**.
+
+## Windows
+
+1. Open the downloaded file. Windows may show **Windows protected your PC**, because the app has no Windows certificate. Choose **More info > Run anyway**.
+2. Open **Doorstep** from the desktop or the Start menu.
+
+The app keeps running in the notification area by the clock when you close its window. To stop it, right-click the icon there and choose **Quit**.
 
 ## Mac
 

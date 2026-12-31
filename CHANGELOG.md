@@ -16,7 +16,9 @@ All notable changes to this project are documented here. Coordinator-only zome u
 
 ### Desktop app
 
+- Windows installer for version 0.1.1, with the same app file as the Mac and Linux versions.
 - GitHub workflow that builds the Windows installer, installs it and tries it out (`.github/workflows/build-windows.yml`).
+- The Windows installer includes `vcruntime140.dll`, which Holochain needs and not every Windows computer has.
 - The app no longer shows **Try Demo** and **Install Guide** in its own menu.
 
 ## [0.1.1] - 2026-12-30

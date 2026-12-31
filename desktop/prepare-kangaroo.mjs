@@ -1,7 +1,7 @@
 // Puts Doorstep into a clone of holochain/kangaroo-electron, before `yarn build`.
 //
 //   node desktop/prepare-kangaroo.mjs <kangaroo folder>
-import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const kangaroo = process.argv[2];
@@ -10,6 +10,28 @@ const here = import.meta.dirname;
 
 copyFileSync(join(here, "covenant.webhapp"), join(kangaroo, "pouch", "covenant.webhapp"));
 copyFileSync(join(here, "kangaroo.config.covenant.ts"), join(kangaroo, "kangaroo.config.ts"));
+
+// Holochain needs a Microsoft library that not every Windows computer has. Windows looks for it next
+// to the file that needs it: Holochain and Lair in resources/bins, and one of the app's own modules.
+if (process.platform === "win32") {
+  const name = "vcruntime140.dll";
+  const library = join(process.env.SystemRoot, "System32", name);
+  const bins = join(kangaroo, "resources", "bins");
+  mkdirSync(bins, { recursive: true });
+  copyFileSync(library, join(bins, name));
+
+  const template = join(kangaroo, "templates", "electron-builder-template.yml");
+  const settings = readFileSync(template, "utf8").replaceAll("\r\n", "\n");
+  if (!settings.includes(name)) {
+    if (settings.split("\nwin:\n").length !== 2) {
+      throw new Error("Kangaroo has changed: expected win: once in electron-builder-template.yml");
+    }
+    const module = "node_modules/@holochain/hc-spin-rust-utils-win32-x64-msvc";
+    const to = `resources/app.asar.unpacked/${module}/${name}`;
+    const extra = `  extraFiles:\n    - from: resources/bins/${name}\n      to: '${to}'\n`;
+    writeFileSync(template, settings.replace("\nwin:\n", `\nwin:\n${extra}`));
+  }
+}
 
 // Update the zome functions of an existing install each time the app starts.
 const main = join(kangaroo, "src", "main");
