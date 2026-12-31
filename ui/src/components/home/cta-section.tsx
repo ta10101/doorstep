@@ -21,7 +21,7 @@ export function CtaSection() {
             </h2>
             <p className="mt-4 text-lg text-primary-foreground/80">
               {downloadSite
-                ? "Download the early test version for Mac or Linux and try it with a neighbor."
+                ? "Download the early test version for Windows, Mac or Linux and try it with a neighbor."
                 : "Start building real community connections today. Try the demo or download the app to get started."}
             </p>
 

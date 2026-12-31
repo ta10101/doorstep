@@ -8,6 +8,7 @@ export const INSTALL_GUIDE_URL = `${repo}/blob/main/docs/INSTALL.md`;
 export const RELEASE_URL = `${repo}/releases/tag/v${APP_VERSION}`;
 
 export const downloads = [
+  { system: "Windows", detail: "Installer", url: `${files}-setup.exe` },
   { system: "Mac with an Apple chip", detail: "M1 or newer", url: `${files}-arm64.dmg` },
   { system: "Mac with an Intel processor", detail: "Older Macs", url: `${files}-x64.dmg` },
   { system: "Ubuntu, Debian, Linux Mint", detail: ".deb file", url: `${files}-amd64.deb` },

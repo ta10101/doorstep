@@ -13,7 +13,7 @@ export default function DownloadPage() {
           <h1 className="text-4xl font-bold tracking-tight">Download Doorstep</h1>
           <p className="mt-4 text-lg text-muted-foreground">
             Boards run in the Doorstep app on your own computer, not on this website. Version{" "}
-            {APP_VERSION} is an early test version for Mac and Linux. There is no Windows version yet.
+            {APP_VERSION} is an early test version for Windows, Mac and Linux.
           </p>
 
           <ul className="mt-8 divide-y rounded-lg border">
@@ -48,8 +48,8 @@ export default function DownloadPage() {
               may start with a new, empty board.
             </li>
             <li>
-              <strong className="text-foreground">Your Mac refuses to open it the first time.</strong>{" "}
-              The app has no Apple certificate. The install guide shows how to allow it.
+              <strong className="text-foreground">Windows and Mac warn you the first time.</strong> The app
+              has no Microsoft or Apple certificate. The install guide shows how to allow it.
             </li>
           </ul>
 

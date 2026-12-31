@@ -8,7 +8,7 @@ Doorstep is a Holochain mutual-aid hApp for small neighborhood groups. People po
 
 ## Install
 
-Download Doorstep for Mac or Linux and follow [docs/INSTALL.md](docs/INSTALL.md). There is no Windows version yet.
+Download Doorstep for Windows, Mac or Linux and follow [docs/INSTALL.md](docs/INSTALL.md).
 
 ## Screenshots
 
@@ -59,7 +59,7 @@ Outputs are written under `workdir/`.
 
 ## Desktop app
 
-The desktop app runs Holochain on the user's own computer, so it needs no server. It builds for Windows, Mac and Linux. Each version for download is tested on a Linux machine and an Intel Mac that exchange posts, and the Apple chip version on a Mac of its own. The Windows app is not ready for download yet. To build it yourself, see [desktop/README.md](desktop/README.md).
+The desktop app runs Holochain on the user's own computer, so it needs no server. It builds for Windows, Mac and Linux. Each version for download is tested on a Linux machine and an Intel Mac that exchange posts, and the Apple chip version on a Mac of its own. The Windows version is installed and tried out on Windows, where it exchanges posts with a Linux system. To build it yourself, see [desktop/README.md](desktop/README.md).
 
 ## Do I need a server?
 

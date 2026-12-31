@@ -50,7 +50,7 @@ export function HeroSection() {
             </div>
             <p className="mt-6 text-sm text-muted-foreground">
               {downloadSite
-                ? "Early test version for Mac and Linux. What you post is not private yet."
+                ? "Early test version for Windows, Mac and Linux. What you post is not private yet."
                 : "No sign-up required for demo. Your real data never leaves your device."}
             </p>
           </div>

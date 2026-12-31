@@ -79,6 +79,10 @@ jobs:
           if (-not (Get-ChildItem "$env:USERPROFILE/Desktop/Doorstep.lnk", "$env:PUBLIC/Desktop/Doorstep.lnk" -ErrorAction SilentlyContinue)) {
             throw 'no Doorstep shortcut on the desktop'
           }
+          foreach ($folder in 'resources/bins', 'node_modules/@holochain/hc-spin-rust-utils-win32-x64-msvc') {
+            $library = "$($app.DirectoryName)/resources/app.asar.unpacked/$folder/vcruntime140.dll"
+            if (-not (Test-Path $library)) { throw "$library is missing" }
+          }
           "APP=$($app.FullName)" >> $env:GITHUB_ENV
       - name: Use the app
         shell: bash
