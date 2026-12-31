@@ -1,6 +1,6 @@
 # Browser demo on your own server
 
-**Most people do not need this.** The desktop app runs without a server, and to help computers find each other you only need a small [meeting server](../server/README.md).
+**Most people do not need this.** The desktop app runs without a server, and to help computers find each other you only need a small [meeting server](../server/README.md). To keep the board online while neighbors are away, see [Keep your board online](../server/node/README.md).
 
 This guide is for showing Doorstep in a web browser. It runs Holochain on a Linux server with a Holo Edge Node and puts a web page in front of it. A host for static files, such as Vercel or GitHub Pages, cannot run Holochain by itself.
 
@@ -61,7 +61,7 @@ Copy `workdir/covenant.happ` to the VPS or host it at a URL the edge node can fe
 
 Install and enable it with the edgenode tooling inside the container.
 
-To share a board with people who use the desktop app, the node would have to be on the same network. Use the same `bootstrapUrl` and `relayUrl` as in `desktop/kangaroo.config.covenant.ts`, and the network seed the app was built with (`Doorstep-0.1.x` for version 0.1). This combination has not been tested yet.
+The image above had Holochain 0.6 in December 2026, and Doorstep needs 0.7. Build the image as described in [Keep your board online](../server/node/README.md#1-build-the-node) and use `doorstep-node` in its place.
 
 ## 3. Attach an app interface
 

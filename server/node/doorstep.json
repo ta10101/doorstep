@@ -1,0 +1,12 @@
+{
+  "app": {
+    "name": "doorstep",
+    "version": "0.1.1",
+    "happUrl": "https://raw.githubusercontent.com/ta10101/doorstep/v0.1.1/desktop/covenant.webhapp",
+    "happSha256": "fdfd5653088499ea5bc4a23db7eee4a34dd5f0bd63d7fa9e869b5f3119079a42",
+    "modifiers": { "networkSeed": "Doorstep-0.1.x", "properties": "" }
+  },
+  "env": {
+    "holochain": { "version": "", "flags": [""], "bootstrapUrl": "", "relayUrl": "" }
+  }
+}

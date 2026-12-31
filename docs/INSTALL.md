@@ -54,7 +54,7 @@ If it does not start, your system may be missing FUSE 2. Add `--appimage-extract
 3. Write a nickname and choose **Connect as me**. Everyone on the network can see the nickname.
 4. Choose **New neighborhood** to start one, or **Join by code** if a neighbor gave you a code.
 
-New posts from others appear by themselves, but it can take a minute or more after you connect. Someone has to be online at the same time as you for posts to get across.
+New posts from others appear by themselves, but it can take a minute or more after you connect. Someone has to be online at the same time as you for posts to get across, unless your neighborhood has an [always-on node](../server/node/README.md).
 
 ## Install a new version
 
