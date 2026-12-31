@@ -25,8 +25,8 @@ export function HeroSection() {
             </h1>
             <p className="mt-6 text-lg leading-relaxed text-muted-foreground">
               Doorstep is a neighborhood help board where neighbors post what they need
-              or what they can offer. Built on privacy-respecting technology that keeps
-              your data on your device.
+              or what they can offer. Neighbors&apos; computers share the board directly,
+              with no company in the middle.
             </p>
             <div className="mt-8 flex flex-wrap gap-4">
               {downloadSite ? (
